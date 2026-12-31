@@ -87,6 +87,7 @@ sealed class Settings : Surface, IDisposable {
         Number("Alpha","不透明度（%）",20,100);
         Toggle("AutoGif","行動に合わせてGIFを自動切替");
         Page("操作・画面");
+        Toggle("StartupNotification","起動時に通知を表示");
         Toggle("Drag","つかんで投げる（クリック透過を解除）");
         Toggle("Full","全画面アプリ使用中は隠して一時停止");
         Toggle("Multi","複数モニターを移動");

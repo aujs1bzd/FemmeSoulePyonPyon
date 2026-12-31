@@ -16,6 +16,7 @@ public class Options {
         set { AutoBoss=AutoExit=value; }
     }
     public bool ShouldSerializeFinale() { return false; }
+    public bool StartupNotification=true;
     public bool AutoGif=true, AutoBoss=true, AutoExit=true, Split=true, Rare=true, Giant=true, Drunk=true, Collide=true,
         Mouse=true, Rest=true, Group=true, Windows=true, Multi=true, Full=true, Drag=false;
     static string FileName { get { return Path.Combine(Environment.GetFolderPath(
@@ -348,7 +349,7 @@ class Party : ApplicationContext {
         tray.MouseUp+=(_,e)=>{if(e.Button==MouseButtons.Right && !dialog)Post(Menu);};
         tray.MouseDoubleClick+=(_,e)=>{if(e.Button==MouseButtons.Left && !dialog)Post(Edit);};tray.Visible=true;
         Reset();timer.Interval=16;timer.Tick+=Tick;timer.Start();
-        tray.ShowBalloonTip(4500,Program.Title,"通知領域で右クリック → 設定・終了 ／ ダブルクリックで設定",ToolTipIcon.Info);
+        if(o.StartupNotification)tray.ShowBalloonTip(4500,Program.Title,"通知領域で右クリック → 設定・終了 ／ ダブルクリックで設定",ToolTipIcon.Info);
     }
     void Force(Act a){forced=a;forcedUntil=anim+7;}
     void Edit()=>RunDialog(ShowSettings);

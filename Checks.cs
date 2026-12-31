@@ -12,11 +12,14 @@ static class Checks {
             if(Rules.Phase(3899.99,o)==Act.Exit || Rules.Phase(3900,o)!=Act.Exit) return 13;
             o.AutoExit=false;
             if(!Rules.BossDue(3600,o) || Rules.Phase(3900,o)==Act.Exit || Rules.Phase(7200,o)==Act.Exit) return 17;
+            if(!o.StartupNotification)return 35;
+            o.StartupNotification=false;
             var xml=new System.Xml.Serialization.XmlSerializer(typeof(Options));
             using(var buffer=new System.IO.MemoryStream()) {
                 xml.Serialize(buffer,o);
                 buffer.Position=0;
                 var saved=(Options)xml.Deserialize(buffer);
+                if(saved.StartupNotification)return 36;
                 if(!saved.AutoBoss || saved.AutoExit) return 18;
             }
             o.AutoBoss=false;
@@ -24,6 +27,7 @@ static class Checks {
             if(Rules.BossDue(3600,o) || Rules.Phase(3900,o)!=Act.Exit) return 19;
             using(var legacy=new System.IO.StringReader("<Options><Finale>false</Finale></Options>"))
                 o=(Options)xml.Deserialize(legacy);
+            if(!o.StartupNotification)return 37;
             if(Rules.BossDue(3600,o) || Rules.Phase(7200,o)==Act.Exit) return 14;
             using(var art=new Wardrobe())
             using(var f=new Settings(o))
