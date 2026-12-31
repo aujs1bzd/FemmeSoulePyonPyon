@@ -10,7 +10,13 @@ using System.Xml.Serialization;
 
 public class Options {
     public int Minutes=5, Limit=12, Size=160, Speed=100, Alpha=100;
-    public bool Finale=true, Split=true, Rare=true, Giant=true, Drunk=true, Collide=true,
+    // Older settings used one switch for both events. Read it only during migration.
+    public bool Finale {
+        get { return AutoBoss && AutoExit; }
+        set { AutoBoss=AutoExit=value; }
+    }
+    public bool ShouldSerializeFinale() { return false; }
+    public bool AutoBoss=true, AutoExit=true, Split=true, Rare=true, Giant=true, Drunk=true, Collide=true,
         Mouse=true, Rest=true, Group=true, Windows=true, Multi=true, Full=true, Drag=false;
     static string FileName { get { return Path.Combine(Environment.GetFolderPath(
         Environment.SpecialFolder.LocalApplicationData),"FemmeSoulePyonPyon","options.xml"); } }
@@ -68,7 +74,8 @@ class Settings : Form {
         Toggle("Full","全画面アプリ使用中は隠して一時停止");
         Toggle("Multi","複数モニターを移動");
         Toggle("Windows","手前のウィンドウに乗って一緒に移動");
-        Toggle("Finale","60分でボス登場・65分で退場して終了");
+        Toggle("AutoExit","65分で退場してアプリを自動終了");
+        Toggle("AutoBoss","60分でボス登場");
         Toggle("Split","角で分裂（上限まで）"); Toggle("Rare","黄金のレア個体（1%）");
         Toggle("Giant","ときどき巨大化"); Toggle("Drunk","時間とともに千鳥足");
         Toggle("Rest","タスクバー付近でひと休み");
@@ -154,9 +161,9 @@ class Art : IDisposable {
 
 enum Act { Free, Chase, Flee, March, Gather, Scatter, Exit }
 static class Rules {
-    public static bool BossDue(double t,Options o) { return o.Finale && t>=3600; }
+    public static bool BossDue(double t,Options o) { return o.AutoBoss && t>=3600; }
     public static Act Phase(double t,Options o) {
-        if(o.Finale && t>=3900)return Act.Exit;
+        if(o.AutoExit && t>=3900)return Act.Exit;
         if(o.Group && t>=2700) {
             double p=(t-2700)%90;
             if(p<10)return Act.March;
@@ -245,7 +252,7 @@ class Party : ApplicationContext {
     readonly Stopwatch clock=Stopwatch.StartNew();
     Rectangle[] areas;
     double last,time,anim,nextPoll,nextSpawn,forcedUntil,exitTime,info;
-    bool paused,hidden,preview,boss,ending;
+    bool paused,hidden,preview,boss,ending,manualExit;
     Act forced,prior;
     ToolStripMenuItem status,pause,fast;
     ToolStripMenuItem Item(string text,Action a) {
@@ -272,7 +279,7 @@ class Party : ApplicationContext {
         Item("ボス登場",Boss);
         Item("最初から",Reset);
         menu.Items.Add(new ToolStripSeparator());
-        Item("整列して退場",delegate{paused=false;pause.Text="一時停止";ending=true;});
+        Item("整列して退場",delegate{paused=false;pause.Text="一時停止";manualExit=ending=true;});
         Item("今すぐ終了",ExitThread);
         tray.Icon=SystemIcons.Application;tray.Text=Program.Title;tray.ContextMenuStrip=menu;
         tray.DoubleClick+=delegate{Edit();};tray.Visible=true;
@@ -285,6 +292,7 @@ class Party : ApplicationContext {
         using(var f=new Settings(o)) {
             if(f.ShowDialog()==DialogResult.OK) {
                 int old=o.Minutes;o=f.Result;Areas();
+                if(!o.AutoExit && !manualExit) {ending=false;exitTime=0;}
                 if(old!=o.Minutes)nextSpawn=time+o.Minutes*60;
                 while(pets.Count>o.Limit)Remove();
                 foreach(var p in pets) {p.Configure(o);p.RestUntil=0;p.Ride=IntPtr.Zero;if(!o.Giant)p.GiantUntil=0;}
@@ -294,7 +302,7 @@ class Party : ApplicationContext {
     }
     void Reset() {
         while(pets.Count>0)Remove();
-        time=anim=exitTime=forcedUntil=info=0;boss=ending=paused=preview=false;
+        time=anim=exitTime=forcedUntil=info=0;boss=manualExit=ending=paused=preview=false;
         fast.Checked=false;pause.Text="一時停止";nextSpawn=o.Minutes*60;Add(null);
     }
     void Remove(){int i=pets.Count-1;pets[i].Dispose();pets.RemoveAt(i);}
