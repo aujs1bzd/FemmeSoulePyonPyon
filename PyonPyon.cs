@@ -301,9 +301,23 @@ class Party : ApplicationContext {
     double last,time,anim,nextPoll,nextSpawn,forcedUntil,exitTime,info;
     bool paused,hidden,preview,boss,ending,manualExit;
     Act forced,prior;
-    void Menu(){
+    void Post(Action command)=>System.Windows.Application.Current.Dispatcher.BeginInvoke(command);
+    void RunDialog(Action show){
         if(dialog)return;
         dialog=true;timer.Stop();
+        try {show();}
+        catch(Exception ex){
+            MessageBox.Show("画面を開けませんでした。"+Environment.NewLine+ex.GetBaseException().Message,
+                Program.Title,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+        }
+        finally {dialog=false;last=clock.Elapsed.TotalSeconds;timer.Start();}
+    }
+    void Menu(){
+        Action selected=null;
+        RunDialog(()=>selected=ShowMenu());
+        selected?.Invoke();
+    }
+    Action ShowMenu(){
         var menu=new Flyout($"{pets.Count}体　{(int)time/60:00}:{(int)time%60:00}　{(paused?"停止中":preview?"早送り":"再生中")}");
         menu.Item("\uE713","設定",Edit);
         menu.Item(paused?"\uE768":"\uE769",paused?"再開":"一時停止",()=>paused=!paused);
@@ -321,8 +335,7 @@ class Party : ApplicationContext {
         menu.Item("\uE751","整列して退場",()=>{paused=false;manualExit=ending=true;});
         menu.Item("\uE7E8","今すぐ終了",ExitThread);
         menu.ShowDialog();
-        dialog=false;last=clock.Elapsed.TotalSeconds;timer.Start();
-        menu.Selected?.Invoke();
+        return menu.Selected;
     }
     void Areas() {
         var list=new List<Rectangle>(); list.Add(Screen.PrimaryScreen.WorkingArea);
@@ -332,15 +345,14 @@ class Party : ApplicationContext {
     public Party(Wardrobe a) {
         art=a; Areas();
         tray.Icon=Program.AppIcon;tray.Text=Program.Title;
-        tray.MouseUp+=(_,e)=>{if(e.Button==MouseButtons.Right)Menu();};
-        tray.MouseDoubleClick+=(_,e)=>{if(e.Button==MouseButtons.Left)Edit();};tray.Visible=true;
+        tray.MouseUp+=(_,e)=>{if(e.Button==MouseButtons.Right && !dialog)Post(Menu);};
+        tray.MouseDoubleClick+=(_,e)=>{if(e.Button==MouseButtons.Left && !dialog)Post(Edit);};tray.Visible=true;
         Reset();timer.Interval=16;timer.Tick+=Tick;timer.Start();
         tray.ShowBalloonTip(4500,Program.Title,"通知領域で右クリック → 設定・終了 ／ ダブルクリックで設定",ToolTipIcon.Info);
     }
     void Force(Act a){forced=a;forcedUntil=anim+7;}
-    void Edit() {
-        if(dialog)return;dialog=true;
-        timer.Stop();
+    void Edit()=>RunDialog(ShowSettings);
+    void ShowSettings() {
         using(var f=new Settings(o)) {
             if(f.ShowDialog()==true) {
                 int old=o.Minutes;o=f.Result;Areas();
@@ -350,7 +362,6 @@ class Party : ApplicationContext {
                 foreach(var p in pets) {p.Configure(o);p.RestUntil=0;p.Ride=IntPtr.Zero;if(!o.Giant)p.GiantUntil=0;}
             }
         }
-        dialog=false;last=clock.Elapsed.TotalSeconds;timer.Start();
     }
     void Reset() {
         while(pets.Count>0)Remove();
@@ -515,6 +526,8 @@ static class Program {
     [STAThread] static void Main(string[] args) {
 #if NET10_0_OR_GREATER
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+        // WinForms owns the message loop. Closing a WPF dialog must never stop it.
+        var ui=new System.Windows.Application { ShutdownMode=System.Windows.ShutdownMode.OnExplicitShutdown };
         if(args.Length==2 && args[0]=="--self-test") {
             Environment.ExitCode=Checks.Run(args[1]);
             return;

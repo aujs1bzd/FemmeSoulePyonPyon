@@ -71,8 +71,18 @@ static class Checks {
                 pet.X=320;pet.Y=320;pet.Draw(art[1].Frames[0,0],160);
                 pet.X+=80;pet.Draw(art[11].Frames[0,0],300);pet.Hide();
                 var popup=new Flyout("12体");popup.Item("＋","追加",()=>{});popup.Line();
-                new System.Windows.Interop.WindowInteropHelper(popup).EnsureHandle();popup.Close();
-                if(f.Handle==IntPtr.Zero || pet.Handle==IntPtr.Zero)return 16;
+                popup.ContentRendered+=delegate{popup.Close();};
+                popup.ShowDialog();
+                if(pet.Handle==IntPtr.Zero)return 16;
+                foreach(var window in new[]{f,new Settings(o)}){
+                    bool rendered=false;
+                    window.ContentRendered+=delegate{
+                        for(int tab=0;tab<4;tab++){window.ShowPage(tab);window.UpdateLayout();}
+                        rendered=true;
+                        window.Close();
+                    };
+                    if(window.ShowDialog()==true || !rendered || window.Dispatcher.HasShutdownStarted)return 34;
+                }
             }
             return 0;
         } catch(Exception e) {

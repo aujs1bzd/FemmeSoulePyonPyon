@@ -33,7 +33,6 @@ sealed class Settings : Surface, IDisposable {
     readonly List<Button> tabs=new();
     readonly System.Windows.Controls.Primitives.UniformGrid nav=new(){Rows=1,Margin=new Thickness(0,0,0,14)};
     public Options Result;
-    public IntPtr Handle=>new WindowInteropHelper(this).EnsureHandle();
     public void Dispose(){if(IsLoaded)Close();}
     public void ShowPage(int i){
         body.Children.Clear();body.Children.Add(pages[i]);
@@ -137,7 +136,8 @@ sealed class Flyout : Surface {
             Top=Math.Clamp(point.Y/scale.DpiScaleY-ActualHeight,area.Top/scale.DpiScaleY+4,area.Bottom/scale.DpiScaleY-ActualHeight-4);
             Activate();MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
         };
-        Deactivated+=delegate{if(IsVisible)Close();};
+        // Deactivation can occur during Close itself. Never close recursively.
+        Deactivated+=delegate{Dispatcher.InvokeAsync(()=>{if(IsVisible && !IsActive)Close();});};
         PreviewKeyDown+=(_,e)=>{
             if(e.Key==Key.Escape)Close();
             else if(e.Key==Key.Down||e.Key==Key.Up){(Keyboard.FocusedElement as UIElement)?.MoveFocus(new TraversalRequest(e.Key==Key.Down?FocusNavigationDirection.Next:FocusNavigationDirection.Previous));e.Handled=true;}
