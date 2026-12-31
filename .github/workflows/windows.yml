@@ -42,7 +42,14 @@ jobs:
             throw "Self-test failed: $($p.ExitCode)"
           }
           $zip = 'FemmeSoulePyonPyon-win-${{ matrix.arch }}.zip'
-          Compress-Archive -Path $exe,README.md,Start.cmd,PyonPyon.cs,stickers -DestinationPath $zip
+          Compress-Archive -Path $exe,Guide.txt -DestinationPath $zip
+          $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $zip).Path)
+          try {
+            $names = $archive.Entries.FullName
+            if ($names.Count -ne 2 -or 'FemmeSoulePyonPyon.exe' -notin $names -or 'Guide.txt' -notin $names) {
+              throw 'Unexpected release contents'
+            }
+          } finally { $archive.Dispose() }
           $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  $zip" | Set-Content "$zip.sha256" -Encoding ascii
       - uses: actions/upload-artifact@v4

@@ -65,6 +65,8 @@ static class Checks {
                 var slots=new System.Collections.Generic.HashSet<PointF>();
                 for(int i=0;i<12;i++)
                     if(!slots.Add(Spacing.Slot(screens[0],i,12,160,false,0,0)))return 32;
+                for(int tab=0;tab<4;tab++)f.ShowPage(tab);
+                if(Program.AppIcon.Width!=64)return 33;
                 pet.Configure(o);
                 if(f.Handle==IntPtr.Zero || pet.Handle==IntPtr.Zero)return 16;
             }

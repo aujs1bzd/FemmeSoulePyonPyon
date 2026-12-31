@@ -37,18 +37,72 @@ public class Options {
     }
 }
 
+sealed class SwitchRow : CheckBox {
+    public SwitchRow(string label) {
+        Text=AccessibleName=label;
+        AutoSize=false; Size=new Size(504,46);Margin=new Padding(0,0,0,5);
+        Cursor=Cursors.Hand;BackColor=Color.White;DoubleBuffered=true;
+        FlatStyle=FlatStyle.Flat;
+    }
+    protected override void OnCheckedChanged(EventArgs e){base.OnCheckedChanged(e);Invalidate();}
+    protected override void OnPaint(PaintEventArgs e) {
+        var g=e.Graphics;
+        g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        int d=Height/2,x=Width-3*d,y=Height/4;
+        bool hover=ClientRectangle.Contains(PointToClient(Cursor.Position));
+        g.Clear(hover?Color.FromArgb(254,239,244):BackColor);
+        TextRenderer.DrawText(g,Text,Font,new Rectangle(d*2/3,0,x-d,Height),ForeColor,
+            TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis);
+        using(var b=new SolidBrush(Checked?Settings.Accent:Color.FromArgb(139,139,155))) {
+            g.FillEllipse(b,x,y,d,d);g.FillEllipse(b,x+d,y,d,d);g.FillRectangle(b,x+d/2,y,d,d);
+        }
+        int pad=Math.Max(2,d/8);
+        g.FillEllipse(Brushes.White,x+(Checked?d:0)+pad,y+pad,d-pad*2,d-pad*2);
+        if(Focused && ShowFocusCues)ControlPaint.DrawFocusRectangle(g,new Rectangle(3,3,Width-6,Height-6));
+    }
+}
+
 class Settings : Form {
     public Options Result;
-    readonly FlowLayoutPanel list=new FlowLayoutPanel();
+    public static readonly Color Accent=Color.FromArgb(164,45,91);
+    static readonly Color Ink=Color.FromArgb(49,34,55),Paper=Color.FromArgb(247,244,248);
     readonly Dictionary<string,Control> inputs=new Dictionary<string,Control>();
+    readonly List<FlowLayoutPanel> pages=new List<FlowLayoutPanel>();
+    readonly List<Button> tabs=new List<Button>();
+    readonly Panel content=new Panel {Dock=DockStyle.Fill};
+    readonly FlowLayoutPanel nav=new FlowLayoutPanel {Dock=DockStyle.Top,Height=54,Padding=new Padding(18,8,0,0)};
+    FlowLayoutPanel list;
+    static Button ButtonFor(string text,int width) {
+        var b=new Button {Text=text,Width=width,Height=36,FlatStyle=FlatStyle.Flat,BackColor=Color.White,
+            ForeColor=Ink,Cursor=Cursors.Hand,Margin=new Padding(0,0,6,0),UseVisualStyleBackColor=false};
+        b.FlatAppearance.BorderSize=0;
+        return b;
+    }
+    public void ShowPage(int selected) {
+        for(int i=0;i<pages.Count;i++) {
+            pages[i].Visible=i==selected;
+            tabs[i].BackColor=i==selected?Accent:Color.White;
+            tabs[i].ForeColor=i==selected?Color.White:Ink;
+        }
+        pages[selected].BringToFront();
+    }
+    void Page(string name) {
+        int index=pages.Count;
+        var b=ButtonFor(name,125); b.Click+=delegate{ShowPage(index);};
+        tabs.Add(b);nav.Controls.Add(b);
+        list=new FlowLayoutPanel {Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,
+            Padding=new Padding(18,4,0,0),AutoScroll=true,WrapContents=false,Visible=false};
+        pages.Add(list); content.Controls.Add(list);
+    }
     void Number(string key,string label,int min,int max) {
-        var p=new Panel { Width=345,Height=30 };
-        p.Controls.Add(new Label { Text=label,Width=235,Top=5 });
-        var v=new NumericUpDown { Left=240,Width=92,Minimum=min,Maximum=max };
+        var p=new Panel { Width=504,Height=50,BackColor=Color.White,Margin=new Padding(0,0,0,5) };
+        p.Controls.Add(new Label { Text=label,Left=15,Width=300,Height=50,TextAlign=ContentAlignment.MiddleLeft });
+        var v=new NumericUpDown { Left=375,Top=12,Width=110,Minimum=min,Maximum=max,AccessibleName=label,
+            TextAlign=HorizontalAlignment.Center,ForeColor=Ink,BorderStyle=BorderStyle.FixedSingle };
         p.Controls.Add(v); list.Controls.Add(p); inputs[key]=v;
     }
     void Toggle(string key,string label) {
-        var c=new CheckBox { Text=label,Width=344,Height=24 };
+        var c=new SwitchRow(label);
         list.Controls.Add(c); inputs[key]=c;
     }
     void LoadValues(Options o) {
@@ -59,35 +113,46 @@ class Settings : Form {
         }
     }
     public Settings(Options o) {
-        Text=Program.Title+"  /  設定";
-        Font=new Font("Yu Gothic UI",10);
-        StartPosition=FormStartPosition.CenterScreen;
-        ClientSize=new Size(414,Math.Min(630,Screen.PrimaryScreen.WorkingArea.Height-90));
-        MinimumSize=new Size(410,350);
-        list.Dock=DockStyle.Fill; list.AutoScroll=true; list.WrapContents=false;
-        list.FlowDirection=FlowDirection.TopDown; list.Padding=new Padding(16,10,0,8);
-        list.BackColor=Color.FromArgb(255,246,249);
+        SuspendLayout();
+        AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
+        Text=Program.Title+"  /  設定";Icon=Program.AppIcon;
+        Font=new Font("Yu Gothic UI",10);ForeColor=Ink;BackColor=Paper;
+        FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;MinimizeBox=false;
+        StartPosition=FormStartPosition.CenterScreen;ClientSize=new Size(556,564);
+        var header=new Panel {Dock=DockStyle.Top,Height=84,BackColor=Ink};
+        var portrait=new PictureBox {Left=18,Top=10,Size=new Size(64,64),SizeMode=PictureBoxSizeMode.Zoom,Image=Program.AppIcon.ToBitmap()};
+        portrait.Disposed+=delegate{portrait.Image.Dispose();};
+        header.Controls.Add(portrait);
+        header.Controls.Add(new Label {Text="ファム・スール ぴょんぴょん",Font=new Font(Font.FontFamily,15,FontStyle.Bold),
+            AutoSize=true,Left=92,Top=11,ForeColor=Color.White});
+        header.Controls.Add(new Label {Text="設定は「保存して反映」で次回の起動時にも引き継がれます",AutoSize=true,
+            Left=94,Top=49,ForeColor=Color.FromArgb(244,192,213),Font=new Font(Font.FontFamily,9)});
+        Page("基本");
         Number("Minutes","増える間隔（分）",1,60); Number("Limit","最大数（ボスを含む）",1,32);
         Number("Size","大きさ（px）",64,256); Number("Speed","速さ（%）",25,250);
         Number("Alpha","不透明度（%）",20,100);
         Toggle("AutoGif","行動に合わせてGIFを自動切替");
+        Page("操作・画面");
         Toggle("Drag","つかんで投げる（クリック透過を解除）");
         Toggle("Full","全画面アプリ使用中は隠して一時停止");
         Toggle("Multi","複数モニターを移動");
         Toggle("Windows","手前のウィンドウに乗って一緒に移動");
-        Toggle("AutoExit","65分で退場してアプリを自動終了");
-        Toggle("AutoBoss","60分でボス登場");
+        Toggle("Rest","タスクバー付近でひと休み");
+        Page("演出");
         Toggle("Split","角で分裂（上限まで）"); Toggle("Rare","黄金のレア個体（1%）");
         Toggle("Giant","ときどき巨大化"); Toggle("Drunk","時間とともに千鳥足");
-        Toggle("Rest","タスクバー付近でひと休み");
+        Page("時間・終了");
         Toggle("Collide","15分から仲間と衝突");
         Toggle("Mouse","30分からマウスを追いかける・逃げる");
         Toggle("Group","45分から行進・集合・四散");
-        var bar=new FlowLayoutPanel { Dock=DockStyle.Bottom,Height=53,Padding=new Padding(8) };
-        var reset=new Button {Text="初期値",Size=new Size(90,31)};
+        Toggle("AutoBoss","60分でボス登場");
+        Toggle("AutoExit","65分で退場してアプリを自動終了");
+        var bar=new FlowLayoutPanel { Dock=DockStyle.Bottom,Height=62,Padding=new Padding(18,11,0,0) };
+        var reset=ButtonFor("初期値に戻す",125);
+        reset.Margin=new Padding(0,0,114,0);
         reset.Click+=delegate {LoadValues(new Options());};
-        var cancel=new Button {Text="キャンセル",Size=new Size(110,31),DialogResult=DialogResult.Cancel};
-        var save=new Button {Text="保存して反映",Size=new Size(140,31),BackColor=Color.MistyRose};
+        var cancel=ButtonFor("キャンセル",120);cancel.DialogResult=DialogResult.Cancel;
+        var save=ButtonFor("保存して反映",150);save.BackColor=Accent;save.ForeColor=Color.White;
         save.Click+=delegate {
             var n=new Options();
             foreach(var field in typeof(Options).GetFields()) {
@@ -97,8 +162,13 @@ class Settings : Form {
             try { n.Save(); Result=n; DialogResult=DialogResult.OK; }
             catch(Exception e) { MessageBox.Show(e.Message,Text); }
         };
-        bar.Controls.AddRange(new Control[]{reset,cancel,save}); Controls.Add(list); Controls.Add(bar);
-        AcceptButton=save; CancelButton=cancel; LoadValues(o);
+        bar.Controls.AddRange(new Control[]{reset,cancel,save}); Controls.Add(content); Controls.Add(nav); Controls.Add(header); Controls.Add(bar);
+        AcceptButton=save; CancelButton=cancel; LoadValues(o); ShowPage(0);
+        ResumeLayout(true);
+        Shown+=delegate {
+            var a=Screen.FromControl(this).WorkingArea;
+            if(Height>a.Height-12){Height=a.Height-12;Top=a.Top+6;}
+        };
     }
 }
 
@@ -369,7 +439,7 @@ class Party : ApplicationContext {
         menu.Items.Add(new ToolStripSeparator());
         Item("整列して退場",delegate{paused=false;pause.Text="一時停止";manualExit=ending=true;});
         Item("今すぐ終了",ExitThread);
-        tray.Icon=SystemIcons.Application;tray.Text=Program.Title;tray.ContextMenuStrip=menu;
+        tray.Icon=Program.AppIcon;tray.Text=Program.Title;tray.ContextMenuStrip=menu;
         tray.DoubleClick+=delegate{Edit();};tray.Visible=true;
         Reset();timer.Interval=16;timer.Tick+=Tick;timer.Start();
         tray.ShowBalloonTip(4500,Program.Title,"通知領域で右クリック → 設定・終了 ／ ダブルクリックで設定",ToolTipIcon.Info);
@@ -542,6 +612,11 @@ class Party : ApplicationContext {
     }
 }
 static class Program {
+    public static readonly Icon AppIcon=ReadIcon();
+    static Icon ReadIcon() {
+        using(var stream=typeof(Program).Assembly.GetManifestResourceStream("mascot.ico"))
+        using(var icon=new Icon(stream,64,64))return (Icon)icon.Clone();
+    }
     public const string Title="ファム・スール ぴょんぴょん";
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     [STAThread] static void Main(string[] args) {
