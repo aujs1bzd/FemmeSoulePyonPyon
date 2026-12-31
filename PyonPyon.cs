@@ -3,124 +3,441 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using System.Xml.Serialization;
 
-sealed class Sprite : Form {
-    public Bitmap Frame;
-    public double X, Y, VX, VY;
-
-    public Sprite(Random random, Rectangle bounds, int size) {
-        FormBorderStyle = FormBorderStyle.None;
-        ShowInTaskbar = false;
-        TopMost = true;
-        StartPosition = FormStartPosition.Manual;
-        BackColor = TransparencyKey = Color.Lime;
-        DoubleBuffered = true;
-        ClientSize = new Size(size, size);
-        X = random.Next(Math.Max(1, bounds.Width-size));
-        Y = random.Next(Math.Max(1, bounds.Height-size));
-        VX = random.Next(320, 600) * (random.Next(2)*2-1);
-        VY = random.Next(240, 500) * (random.Next(2)*2-1);
-        Location = new Point(bounds.Left+(int)X, bounds.Top+(int)Y);
+public class Options {
+    public int Minutes=5, Limit=12, Size=160, Speed=100, Alpha=100;
+    public bool Finale=true, Split=true, Rare=true, Giant=true, Drunk=true, Collide=true,
+        Mouse=true, Rest=true, Group=true, Windows=true, Multi=true, Full=true, Drag=false;
+    static string FileName { get { return Path.Combine(Environment.GetFolderPath(
+        Environment.SpecialFolder.LocalApplicationData),"FemmeSoulePyonPyon","options.xml"); } }
+    public static Options Read() {
+        try {
+            using(var f=File.OpenRead(FileName)) {
+                var o=(Options)new XmlSerializer(typeof(Options)).Deserialize(f);
+                if(o.Minutes>=1 && o.Minutes<=60 && o.Limit>=1 && o.Limit<=32 &&
+                   o.Size>=64 && o.Size<=256 && o.Speed>=25 && o.Speed<=250 &&
+                   o.Alpha>=20 && o.Alpha<=100) return o;
+            }
+        } catch(Exception) {}
+        return new Options();
     }
-
-    protected override bool ShowWithoutActivation { get { return true; } }
-    protected override CreateParams CreateParams {
-        get {
-            var cp = base.CreateParams;
-            cp.ExStyle |= 0x08080020; // no activation, layered, click-through
-            return cp;
-        }
-    }
-    protected override void OnPaint(PaintEventArgs e) {
-        if (Frame != null) e.Graphics.DrawImageUnscaled(Frame,0,0);
-    }
-    static void Reflect(ref double p, ref double v, int limit, double dt) {
-        p += v*dt;
-        if (p <= 0) { p = 0; v = Math.Abs(v); }
-        if (p >= limit) { p = Math.Max(0,limit); v = -Math.Abs(v); }
-    }
-    public void MoveFrame(Rectangle area, double dt, Bitmap frame) {
-        Reflect(ref X,ref VX,area.Width-Width,dt);
-        Reflect(ref Y,ref VY,area.Height-Height,dt);
-        Location = new Point(area.Left+(int)X,area.Top+(int)Y);
-        if (Frame != frame) { Frame = frame; Invalidate(); }
+    public void Save() {
+        Directory.CreateDirectory(Path.GetDirectoryName(FileName));
+        using(var f=File.Create(FileName)) new XmlSerializer(typeof(Options)).Serialize(f,this);
     }
 }
 
-static class Program {
-    [STAThread]
-    static void Main() {
-        bool first;
-        using (var mutex = new System.Threading.Mutex(true, "Local\\FemmeSoulePyonPyonDesktop", out first)) {
-            if (!first) return;
-            Application.EnableVisualStyles();
-            try {
-                using (var stream = typeof(Program).Assembly.GetManifestResourceStream("mascot.gif"))
-                using (var gif = Image.FromStream(stream)) Run(gif);
-            } catch (Exception ex) { MessageBox.Show(ex.Message,"ファム・スール ぴょんぴょん"); }
+class Settings : Form {
+    public Options Result;
+    readonly FlowLayoutPanel list=new FlowLayoutPanel();
+    readonly Dictionary<string,Control> inputs=new Dictionary<string,Control>();
+    void Number(string key,string label,int min,int max) {
+        var p=new Panel { Width=345,Height=30 };
+        p.Controls.Add(new Label { Text=label,Width=235,Top=5 });
+        var v=new NumericUpDown { Left=240,Width=92,Minimum=min,Maximum=max };
+        p.Controls.Add(v); list.Controls.Add(p); inputs[key]=v;
+    }
+    void Toggle(string key,string label) {
+        var c=new CheckBox { Text=label,Width=344,Height=24 };
+        list.Controls.Add(c); inputs[key]=c;
+    }
+    void LoadValues(Options o) {
+        foreach(var field in typeof(Options).GetFields()) {
+            Control c=inputs[field.Name];
+            if(c is CheckBox) ((CheckBox)c).Checked=(bool)field.GetValue(o);
+            else ((NumericUpDown)c).Value=(int)field.GetValue(o);
         }
     }
-    static void Run(Image gif) {
-        int size = 160;
-        int n = gif.GetFrameCount(FrameDimension.Time);
-        byte[] delays = n > 1 ? gif.GetPropertyItem(0x5100).Value : new byte[4];
-        var frames = new Bitmap[n];
-        int[] ends = new int[n];
-        int duration = 0;
-        double scale = (double)size / Math.Max(gif.Width,gif.Height);
-        int w = Math.Max(1,(int)(gif.Width*scale)), h = Math.Max(1,(int)(gif.Height*scale));
-        for (int i=0;i<n;i++) {
-            gif.SelectActiveFrame(FrameDimension.Time,i);
-            duration += Math.Max(20,BitConverter.ToInt32(delays,i*4)*10);
-            ends[i] = duration;
-            frames[i] = new Bitmap(size,size);
-            using (var g = Graphics.FromImage(frames[i])) {
-                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
-                g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
-                g.DrawImage(gif,new Rectangle((size-w)/2,(size-h)/2,w,h),0,0,gif.Width,gif.Height,GraphicsUnit.Pixel);
+    public Settings(Options o) {
+        Text=Program.Title+"  /  設定";
+        Font=new Font("Yu Gothic UI",10);
+        StartPosition=FormStartPosition.CenterScreen;
+        ClientSize=new Size(414,Math.Min(630,Screen.PrimaryScreen.WorkingArea.Height-90));
+        MinimumSize=new Size(410,350);
+        list.Dock=DockStyle.Fill; list.AutoScroll=true; list.WrapContents=false;
+        list.FlowDirection=FlowDirection.TopDown; list.Padding=new Padding(16,10,0,8);
+        list.BackColor=Color.FromArgb(255,246,249);
+        Number("Minutes","増える間隔（分）",1,60); Number("Limit","最大数（ボスを含む）",1,32);
+        Number("Size","大きさ（px）",64,256); Number("Speed","速さ（%）",25,250);
+        Number("Alpha","不透明度（%）",20,100);
+        Toggle("Drag","つかんで投げる（クリック透過を解除）");
+        Toggle("Full","全画面アプリ使用中は隠して一時停止");
+        Toggle("Multi","複数モニターを移動");
+        Toggle("Windows","手前のウィンドウに乗って一緒に移動");
+        Toggle("Finale","60分でボス登場・65分で退場して終了");
+        Toggle("Split","角で分裂（上限まで）"); Toggle("Rare","黄金のレア個体（1%）");
+        Toggle("Giant","ときどき巨大化"); Toggle("Drunk","時間とともに千鳥足");
+        Toggle("Rest","タスクバー付近でひと休み");
+        Toggle("Collide","15分から仲間と衝突");
+        Toggle("Mouse","30分からマウスを追いかける・逃げる");
+        Toggle("Group","45分から行進・集合・四散");
+        var bar=new FlowLayoutPanel { Dock=DockStyle.Bottom,Height=53,Padding=new Padding(8) };
+        var reset=new Button {Text="初期値",Size=new Size(90,31)};
+        reset.Click+=delegate {LoadValues(new Options());};
+        var cancel=new Button {Text="キャンセル",Size=new Size(110,31),DialogResult=DialogResult.Cancel};
+        var save=new Button {Text="保存して反映",Size=new Size(140,31),BackColor=Color.MistyRose};
+        save.Click+=delegate {
+            var n=new Options();
+            foreach(var field in typeof(Options).GetFields()) {
+                Control c=inputs[field.Name];
+                field.SetValue(n,c is CheckBox ? (object)((CheckBox)c).Checked : (object)(int)((NumericUpDown)c).Value);
+            }
+            try { n.Save(); Result=n; DialogResult=DialogResult.OK; }
+            catch(Exception e) { MessageBox.Show(e.Message,Text); }
+        };
+        bar.Controls.AddRange(new Control[]{reset,cancel,save}); Controls.Add(list); Controls.Add(bar);
+        AcceptButton=save; CancelButton=cancel; LoadValues(o);
+    }
+}
+
+static class Desktop {
+    [StructLayout(LayoutKind.Sequential)] struct Box { public int L,T,R,B; }
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h,out Box b);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,System.Text.StringBuilder b,int n);
+    public static IntPtr Front;
+    public static Rectangle Bounds;
+    public static bool Poll() {
+        Bounds=Rectangle.Empty; Front=GetForegroundWindow();
+        Box b;
+        if(Front==IntPtr.Zero || Front==GetShellWindow() || Control.FromHandle(Front)!=null ||
+           IsIconic(Front) || !IsWindowVisible(Front) || !GetWindowRect(Front,out b)) return false;
+        var name=new System.Text.StringBuilder(128); GetClassName(Front,name,128);
+        if(name.ToString()=="WorkerW" || name.ToString()=="Progman" || name.ToString().Contains("TrayWnd")) return false;
+        Bounds=Rectangle.FromLTRB(b.L,b.T,b.R,b.B);
+        Rectangle screen=Screen.FromHandle(Front).Bounds;
+        return Bounds.Contains(screen);
+    }
+}
+
+class Art : IDisposable {
+    public Bitmap[,] Frames;
+    int[] ends; int duration;
+    public Art(Image gif) {
+        int n=gif.GetFrameCount(FrameDimension.Time);
+        if(n>300 || (long)n*gif.Width*gif.Height>100000000) throw new Exception("GIFが大きすぎます。");
+        byte[] delay=null;
+        try {delay=gif.GetPropertyItem(0x5100).Value;} catch(ArgumentException){}
+        ends=new int[n]; Frames=new Bitmap[2,n];
+        using(var filter=new ImageAttributes()) {
+            filter.SetColorMatrix(new ColorMatrix(new float[][] {
+                new float[]{.55f,.41f,.08f,0,0},new float[]{.35f,.35f,.08f,0,0},
+                new float[]{.2f,.14f,.04f,0,0},new float[]{0,0,0,1,0},new float[]{.12f,.06f,0,0,1}
+            }));
+            for(int i=0;i<n;i++) {
+                gif.SelectActiveFrame(FrameDimension.Time,i);
+                int ms=delay!=null && delay.Length>=4*i+4 ? BitConverter.ToInt32(delay,4*i)*10 : 100;
+                if(delay!=null && delay.Length==4 && n>1)
+                    ms=BitConverter.ToInt32(gif.GetPropertyItem(0x5100).Value,0)*10;
+                duration+=Math.Max(20,Math.Min(60000,ms)); ends[i]=duration;
+                for(int j=0;j<2;j++) {
+                    var bmp=Frames[j,i]=new Bitmap(gif.Width,gif.Height);
+                    using(var g=Graphics.FromImage(bmp))
+                        g.DrawImage(gif,new Rectangle(0,0,bmp.Width,bmp.Height),0,0,gif.Width,gif.Height,GraphicsUnit.Pixel,j==1?filter:null);
+                }
             }
         }
-        var sprites = new List<Sprite>();
-        var random = new Random();
-        var clock = Stopwatch.StartNew();
-        long last = 0;
-        using (var timer = new Timer())
-        using (var tray = new NotifyIcon())
-        using (var menu = new ContextMenuStrip()) {
-            menu.Items.Add("終了",null,delegate { Application.ExitThread(); });
-            tray.ContextMenuStrip = menu;
-            tray.Icon = SystemIcons.Application;
-            tray.Text = "ファム・スール ぴょんぴょん | ダブルクリックで終了";
-            tray.DoubleClick += delegate { Application.ExitThread(); };
-            tray.Visible = true;
-            timer.Interval = 16;
-            timer.Tick += delegate {
-                long now = clock.ElapsedMilliseconds;
-                double dt = Math.Min(0.05,(now-last)/1000.0);
-                last = now;
-                Rectangle area = Screen.PrimaryScreen.WorkingArea;
-                if (sprites.Count < 12 && now >= sprites.Count*300000L) {
-                    var s = new Sprite(random,area,size);
-                    sprites.Add(s);
-                    s.Show();
-                    tray.Text = "ファム・スール ぴょんぴょん  " + sprites.Count + "体 | ダブルクリックで終了";
-                }
-                for (int i=0;i<sprites.Count;i++) {
-                    int phase = (int)((now+i*173L)%duration);
-                    int f = 0;
-                    while (phase >= ends[f]) f++;
-                    sprites[i].MoveFrame(area,dt,frames[f]);
-                }
-            };
-            timer.Start();
-            try { Application.Run(); }
-            finally {
-                timer.Stop();
-                tray.Visible = false;
-                foreach (var s in sprites) s.Dispose();
-                foreach (var frame in frames) frame.Dispose();
+    }
+    public Bitmap At(double t,bool gold) {
+        int p=(int)(t*1000%duration),i=0; while(p>=ends[i])i++;
+        return Frames[gold?1:0,i];
+    }
+    public void Dispose(){foreach(var b in Frames) if(b!=null)b.Dispose();}
+}
+
+enum Act { Free, Chase, Flee, March, Gather, Scatter, Exit }
+static class Rules {
+    public static Act Phase(double t,Options o) {
+        if(o.Finale && t>=3900)return Act.Exit;
+        if(o.Group && t>=2700) {
+            double p=(t-2700)%90;
+            if(p<10)return Act.March;
+            if(p<14)return Act.Gather;
+            if(p<17)return Act.Scatter;
+        }
+        if(o.Mouse && t>=1800) {
+            double p=(t-1800)%60;
+            if(p<7)return Act.Chase;
+            if(p<13)return Act.Flee;
+        }
+        return Act.Free;
+    }
+    public static int Count(double t,Options o){return Math.Min(o.Limit,1+(int)(t/(60*o.Minutes)));}
+    public static Rectangle Nearest(Rectangle[] areas,double x,double y) {
+        double best=double.MaxValue; Rectangle result=areas[0];
+        foreach(var a in areas) {
+            double dx=x-Math.Max(a.Left,Math.Min(a.Right-1,x)),dy=y-Math.Max(a.Top,Math.Min(a.Bottom-1,y));
+            if(dx*dx+dy*dy<best){best=dx*dx+dy*dy;result=a;}
+        }
+        return result;
+    }
+}
+
+class Pet : Form {
+    public double X,Y,VX,VY,RestUntil,GiantUntil,Offset,Seed;
+    public bool Gold,Boss,Held;
+    public IntPtr Ride;
+    public int Radius {get{return Width/2;}}
+    Bitmap frame; bool drag;
+    Point mouse; Stopwatch watch=new Stopwatch();
+    public Pet() {
+        FormBorderStyle=FormBorderStyle.None; StartPosition=FormStartPosition.Manual;
+        ShowInTaskbar=false; TopMost=true; DoubleBuffered=true;
+        BackColor=TransparencyKey=Color.Lime;
+        AutoScaleMode=AutoScaleMode.None;
+    }
+    public void Configure(Options o) {
+        if(drag!=o.Drag) {drag=o.Drag; Held=false; if(IsHandleCreated) RecreateHandle();}
+        Opacity=o.Alpha/100.0;
+    }
+    protected override bool ShowWithoutActivation {get{return true;}}
+    protected override CreateParams CreateParams {
+        get {var p=base.CreateParams; p.ExStyle|=0x08080000 | (drag?0:32);return p;}
+    }
+    protected override void OnMouseDown(MouseEventArgs e) {
+        if(!drag || e.Button!=MouseButtons.Left)return;
+        Held=true; Capture=true; Ride=IntPtr.Zero; RestUntil=0; mouse=Cursor.Position;watch.Restart();
+    }
+    protected override void OnMouseMove(MouseEventArgs e) {
+        if(!Held)return;
+        Point m=Cursor.Position;
+        double dt=Math.Max(.008,watch.Elapsed.TotalSeconds);watch.Restart();
+        int dx=m.X-mouse.X,dy=m.Y-mouse.Y;
+        if(dx!=0 || dy!=0) {
+            VX=Math.Max(-1500,Math.Min(1500,dx/dt)); VY=Math.Max(-1500,Math.Min(1500,dy/dt));
+            X+=dx;Y+=dy;mouse=m;
+        }
+    }
+    protected override void OnMouseUp(MouseEventArgs e){Held=false;Capture=false;}
+    protected override void OnMouseCaptureChanged(EventArgs e){if(!Capture)Held=false;}
+    public void Draw(Bitmap b,int size) {
+        if(Width!=size || Height!=size) {Size=new Size(size,size); Invalidate();}
+        Location=new Point((int)X-Radius,(int)Y-Radius);
+        if(frame!=b){frame=b;Invalidate();}
+        if(!Visible)Show();
+    }
+    protected override void OnPaint(PaintEventArgs e) {
+        if(frame==null)return;
+        double s=(double)Width/Math.Max(frame.Width,frame.Height);
+        int w=(int)(s*frame.Width),h=(int)(s*frame.Height);
+        e.Graphics.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
+        e.Graphics.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
+        e.Graphics.DrawImage(frame,new Rectangle((Width-w)/2,(Height-h)/2,w,h),0,0,frame.Width,frame.Height,GraphicsUnit.Pixel);
+    }
+}
+
+class Party : ApplicationContext {
+    Options o=Options.Read();
+    readonly Art art;
+    readonly Random rnd=new Random();
+    readonly List<Pet> pets=new List<Pet>();
+    readonly NotifyIcon tray=new NotifyIcon();
+    readonly ContextMenuStrip menu=new ContextMenuStrip();
+    readonly Timer timer=new Timer();
+    readonly Stopwatch clock=Stopwatch.StartNew();
+    Rectangle[] areas;
+    double last,time,anim,nextPoll,nextSpawn,forcedUntil,exitTime,info;
+    bool paused,hidden,preview,boss,ending;
+    Act forced,prior;
+    ToolStripMenuItem status,pause,fast;
+    ToolStripMenuItem Item(string text,Action a) {
+        var item=new ToolStripMenuItem(text);item.Click+=delegate{a();};menu.Items.Add(item);return item;
+    }
+    void Areas() {
+        var list=new List<Rectangle>(); list.Add(Screen.PrimaryScreen.WorkingArea);
+        if(o.Multi)foreach(var screen in Screen.AllScreens)if(!screen.Primary)list.Add(screen.WorkingArea);
+        areas=list.ToArray();
+    }
+    public Party(Art a) {
+        art=a; Areas();
+        status=Item(Program.Title,delegate{});status.Enabled=false;
+        Item("設定…",Edit);
+        pause=Item("一時停止",delegate {paused=!paused;pause.Text=paused?"再開":"一時停止";});
+        fast=Item("早送り（1秒で1分）",delegate {preview=!preview;fast.Checked=preview;});
+        menu.Items.Add(new ToolStripSeparator());
+        Item("1体追加",delegate{if(!ending)Add(null);});
+        Item("1体減らす",delegate{if(pets.Count>1 && !ending)Remove();});
+        Item("マウスを追う",delegate{Force(Act.Chase);});
+        Item("マウスから逃げる",delegate{Force(Act.Flee);});
+        Item("整列して行進",delegate{Force(Act.March);});
+        Item("集合 → 四散",delegate{Force(Act.Gather);});
+        Item("ボス登場",Boss);
+        Item("最初から",Reset);
+        menu.Items.Add(new ToolStripSeparator());
+        Item("整列して退場",delegate{paused=false;pause.Text="一時停止";ending=true;});
+        Item("今すぐ終了",ExitThread);
+        tray.Icon=SystemIcons.Application;tray.Text=Program.Title;tray.ContextMenuStrip=menu;
+        tray.DoubleClick+=delegate{Edit();};tray.Visible=true;
+        Reset();timer.Interval=16;timer.Tick+=Tick;timer.Start();
+        tray.ShowBalloonTip(4500,Program.Title,"通知領域で右クリック → 設定・終了 ／ ダブルクリックで設定",ToolTipIcon.Info);
+    }
+    void Force(Act a){forced=a;forcedUntil=anim+7;}
+    void Edit() {
+        timer.Stop();
+        using(var f=new Settings(o)) {
+            if(f.ShowDialog()==DialogResult.OK) {
+                int old=o.Minutes;o=f.Result;Areas();
+                if(old!=o.Minutes)nextSpawn=time+o.Minutes*60;
+                while(pets.Count>o.Limit)Remove();
+                foreach(var p in pets) {p.Configure(o);p.RestUntil=0;p.Ride=IntPtr.Zero;if(!o.Giant)p.GiantUntil=0;}
             }
+        }
+        last=clock.Elapsed.TotalSeconds;timer.Start();
+    }
+    void Reset() {
+        while(pets.Count>0)Remove();
+        time=anim=exitTime=forcedUntil=info=0;boss=ending=paused=preview=false;
+        fast.Checked=false;pause.Text="一時停止";nextSpawn=o.Minutes*60;Add(null);
+    }
+    void Remove(){int i=pets.Count-1;pets[i].Dispose();pets.RemoveAt(i);}
+    void Add(Pet parent) {
+        if(pets.Count>=o.Limit)return;
+        var p=new Pet(); p.Configure(o);p.Seed=rnd.NextDouble()*10;
+        p.Gold=o.Rare && rnd.Next(100)==0;
+        Rectangle a=areas[rnd.Next(areas.Length)];
+        p.X=a.Left+a.Width*(.15+rnd.NextDouble()*.7);p.Y=a.Top+a.Height*(.15+rnd.NextDouble()*.7);
+        double angle=.48+rnd.NextDouble()*.58;
+        p.VX=520*Math.Cos(angle)*(rnd.Next(2)*2-1);p.VY=520*Math.Sin(angle)*(rnd.Next(2)*2-1);
+        if(parent!=null){p.X=parent.X;p.Y=parent.Y;p.VX=parent.VY;p.VY=parent.VX;}
+        pets.Add(p);
+    }
+    void Boss(){if(!ending && pets.Count>0){pets[0].Boss=true;boss=true;}}
+    void Tick(object sender,EventArgs e) {
+        double now=clock.Elapsed.TotalSeconds,elapsed=now-last;last=now;
+        if(now>=nextPoll) {
+            nextPoll=now+.15;Areas();hidden=Desktop.Poll() && o.Full;
+            if(hidden)foreach(var p in pets)p.Hide();
+        }
+        if(hidden)return;
+        if(paused){foreach(var p in pets)if(!p.Visible && p.IsHandleCreated)p.Show();return;}
+        double dt=Math.Min(.05,elapsed);anim+=dt;
+        if(!ending)time+=Math.Min(elapsed,1)*(preview?60:1);
+        if(!ending && time>=nextSpawn){Add(null);nextSpawn+=o.Minutes*60;}
+        if(o.Finale && time>=3600 && !boss)Boss();
+        Act mode=Rules.Phase(time,o);
+        // Keep short scenes visible during accelerated previews.
+        if(preview && time>=1800 && time<3900) {
+            double phase=(time-1800)%900;
+            mode=Act.Free;
+            if(o.Mouse && phase<240)mode=phase<120?Act.Chase:Act.Flee;
+            if(o.Group && time>=2700 && phase>=240 && phase<720)
+                mode=phase<480?Act.March:phase<600?Act.Gather:Act.Scatter;
+        }
+        if(mode==Act.Exit)ending=true;
+        if(ending){exitTime+=dt;mode=Act.Exit;if(exitTime>=8){ExitThread();return;}}
+        else if(anim<forcedUntil)mode=forced==Act.Gather && anim>forcedUntil-3?Act.Scatter:forced;
+        if(anim>=info){
+            info=anim+.4;
+            status.Text=string.Format("{0}体   {1:00}:{2:00}   {3}",pets.Count,(int)time/60,(int)time%60,preview?"早送り":"");
+            tray.Text=Program.Title+"  "+pets.Count+"体 ｜ 右クリックで終了";
+        }
+        int n=pets.Count;
+        for(int i=0;i<n;i++)MovePet(i,n,dt,mode);
+        if(o.Collide && time>=900 && mode==Act.Free)
+            for(int i=0;i<n;i++)for(int j=0;j<i;j++)Bounce(pets[i],pets[j]);
+        prior=mode;
+    }
+    void Bounce(Pet a,Pet b) {
+        if(a.Held || b.Held || a.RestUntil>anim || b.RestUntil>anim)return;
+        double x=b.X-a.X,y=b.Y-a.Y,d=x*x+y*y,r=.65*(a.Radius+b.Radius);
+        double dot=(a.VX-b.VX)*x+(a.VY-b.VY)*y;
+        if(d<1 || d>r*r || dot<=0)return;
+        double k=dot/d;
+        a.VX-=k*x;a.VY-=k*y;b.VX+=k*x;b.VY+=k*y;
+    }
+    void MovePet(int i,int n,double dt,Act mode) {
+        Pet p=pets[i];Rectangle home=areas[0];
+        if(o.Giant && !p.Boss && anim>p.GiantUntil && rnd.NextDouble()<dt/150)p.GiantUntil=anim+6;
+        int size=Math.Min(o.Size*(p.Boss?3:anim<p.GiantUntil?2:1),Math.Min(home.Width,home.Height)/2);
+        int r=size/2;
+        if(!p.Held || ending) {
+            if(mode!=Act.Free){p.RestUntil=0;p.Ride=IntPtr.Zero;}
+            if(mode==Act.March || mode==Act.Gather || mode==Act.Exit) {
+                double gap=Math.Min(o.Size*.83,(double)(home.Width-size)/Math.Max(1,n-1));
+                double x=home.Left+home.Width*.5,y=home.Top+home.Height*.5;
+                if(mode!=Act.Gather) {
+                    x+=(i-(n-1)*.5)*gap;
+                    y=home.Bottom-size/2-30-Math.Abs(Math.Sin(anim*7-i*.55))*20;
+                    if(mode==Act.March)x+=Math.Sin(anim*1.6)*Math.Max(0,(home.Width-size-gap*(n-1))*.42);
+                    if(mode==Act.Exit)x+=Math.Max(0,exitTime-2)*(home.Width+size)*.22;
+                }
+                p.X+=(x-p.X)*Math.Min(1,dt*6);p.Y+=(y-p.Y)*Math.Min(1,dt*6);
+            } else if(p.RestUntil>anim) {
+                if(p.Ride!=IntPtr.Zero) {
+                    if(p.Ride!=Desktop.Front || Desktop.Bounds.IsEmpty)p.RestUntil=0;
+                    else {p.X=Desktop.Bounds.Left+Math.Min(Desktop.Bounds.Width,p.Offset);p.Y=Desktop.Bounds.Top-r;}
+                }
+            } else {
+                p.Ride=IntPtr.Zero;
+                if(mode==Act.Scatter && prior!=mode){double angle=2*Math.PI*i/n+.3;p.VX=830*Math.Cos(angle);p.VY=830*Math.Sin(angle);}
+                if(mode==Act.Chase || mode==Act.Flee) {
+                    Point m=Cursor.Position;double dx=m.X-p.X,dy=m.Y-p.Y;
+                    double k=(mode==Act.Flee?-650:590)/Math.Max(40,Math.Sqrt(dx*dx+dy*dy));
+                    p.VX+=(dx*k-p.VX)*dt*6;p.VY+=(dy*k-p.VY)*dt*6;
+                } else {
+                    double v=Math.Sqrt(p.VX*p.VX+p.VY*p.VY);
+                    if(v<50){p.VX=310;p.VY=290;}
+                    else {
+                        double k=1+(490/v-1)*dt*.7;
+                        double a=o.Drunk?Math.Min(1,time/3600)*dt*2.5*Math.Sin(4*anim+p.Seed):0;
+                        double vx=k*(p.VX*Math.Cos(a)-p.VY*Math.Sin(a));
+                        p.VY=k*(p.VY*Math.Cos(a)+p.VX*Math.Sin(a));p.VX=vx;
+                    }
+                }
+                double oldY=p.Y;
+                p.X+=p.VX*dt*o.Speed/100;p.Y+=p.VY*dt*o.Speed/100;
+                Rectangle a1=Rules.Nearest(areas,p.X,p.Y),w=Desktop.Bounds;
+                if(mode==Act.Free && o.Windows && !w.IsEmpty && oldY+r<w.Top && p.Y+r>=w.Top &&
+                    p.X>w.Left && p.X<w.Right && w.Top>=a1.Top+size && rnd.Next(3)==0) {
+                    p.Ride=Desktop.Front;p.Offset=p.X-w.Left;p.Y=w.Top-r;p.VY=-Math.Abs(p.VY);p.RestUntil=anim+5;
+                }
+                bool bx=false,by=false;
+                foreach(var area in areas) {
+                    if(area.Contains((int)p.X+(p.VX>0?r:-r),(int)p.Y))bx=true;
+                    if(area.Contains((int)p.X,(int)p.Y+(p.VY>0?r:-r)))by=true;
+                }
+                if(!a1.Contains((int)p.X,(int)p.Y)) {
+                    p.X=Math.Max(a1.Left+r,Math.Min(a1.Right-r,p.X));
+                    p.Y=Math.Max(a1.Top+r,Math.Min(a1.Bottom-r,p.Y));
+                }
+                if(!bx){p.X=Math.Max(a1.Left+r,Math.Min(a1.Right-r,p.X));p.VX=-p.VX;}
+                if(!by){
+                    p.Y=Math.Max(a1.Top+r,Math.Min(a1.Bottom-r,p.Y));
+                    if(p.VY>0 && o.Rest && mode==Act.Free && rnd.Next(6)==0)p.RestUntil=anim+rnd.Next(2,6);
+                    p.VY=-p.VY;
+                }
+                if(o.Split && (!bx || !by) && Math.Min(p.X-a1.Left,a1.Right-p.X)<r+35 &&
+                   Math.Min(p.Y-a1.Top,a1.Bottom-p.Y)<r+35 && rnd.Next(8)==0)Add(p);
+            }
+        }
+        p.Draw(art.At(anim+p.Seed,p.Gold),size);
+    }
+    protected override void ExitThreadCore() {
+        timer.Stop();timer.Dispose();tray.Visible=false;tray.Dispose();menu.Dispose();
+        while(pets.Count>0)Remove();base.ExitThreadCore();
+    }
+}
+static class Program {
+    public const string Title="ファム・スール ぴょんぴょん";
+    [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+    [STAThread] static void Main() {
+        bool first;
+        using(var mutex=new System.Threading.Mutex(true,"Local\\FemmeSoulePyonPyon",out first)) {
+            if(!first){MessageBox.Show("起動中です。通知領域のアイコンを右クリックしてください。",Title);return;}
+            SetProcessDPIAware();Application.EnableVisualStyles();
+            try {
+                using(var stream=typeof(Program).Assembly.GetManifestResourceStream("mascot.gif"))
+                using(var gif=Image.FromStream(stream))
+                using(var art=new Art(gif))
+                using(var party=new Party(art))Application.Run(party);
+            } catch(Exception e){MessageBox.Show(e.Message,Title);}
         }
     }
 }
