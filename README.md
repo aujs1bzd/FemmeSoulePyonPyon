@@ -1,11 +1,19 @@
 # ファム・スール ぴょんぴょん / FemmeSoulePyonPyon
 
-『PUKEY GODDESS SHOT TRICK』のファム・スールをイメージした Windows 10 / 11 向け非公式デスクトップマスコット。公開リポジトリに画像は含みません。
+『PUKEY GODDESS SHOT TRICK』のファム・スールをイメージした Windows 10 / 11 向け非公式デスクトップマスコット。
+
+## スタンプ一覧
+
+[SigStick「Femme Soule」](https://www.sigstick.com/pack/L8bWkXq07kONrnt5WUyA-femme-soule)（投稿者 chudiazai）の掲載順で11枚を収録。画像の権利は各権利者に帰属します。画像の二次利用許諾は確認していません。
+
+ZIPを展開し、stickers/index.html をブラウザで開くと全11枚を確認できます。既定は01番です。別の絵柄を使うにはアプリを終了し、好きなGIFを Start.cmd にドラッグ＆ドロップしてください。選んだ1枚を埋め込んで再ビルドします。通常のダブルクリックで再ビルドすると mascot.gif があれば優先し、なければ01番に戻ります。
+
+![01](stickers/01.gif) ![02](stickers/02.gif) ![03](stickers/03.gif) ![04](stickers/04.gif) ![05](stickers/05.gif) ![06](stickers/06.gif) ![07](stickers/07.gif) ![08](stickers/08.gif) ![09](stickers/09.gif) ![10](stickers/10.gif) ![11](stickers/11.gif)
 
 ## 起動と終了
 
 - exe 同梱版は ZIP を展開し、FemmeSoulePyonPyon.exe をダブルクリック。インストール不要。署名なし。
-- GitHub のソース版では、利用できる透過アニメーション GIF を mascot.gif として Start.cmd の隣に置き、Start.cmd を実行します。.NET Framework 4.x 付属の C# コンパイラで画像を埋め込みます。差し替える場合はアプリ終了後に再ビルドしてください。
+- GitHub のソース版では、Start.cmd を実行します。.NET Framework 4.x 付属の C# コンパイラで画像を埋め込みます。差し替える場合はアプリ終了後に再ビルドしてください。
 - 通知領域の ∧ にあるアプリのアイコンを右クリック →「今すぐ終了」。ダブルクリックで設定が開きます。
 - 再起動で最初から。自動起動・ネットワーク通信なし。設定は %LOCALAPPDATA% 下の FemmeSoulePyonPyon/options.xml に保存。終了してこのファイルを消すと初期状態になります。
 
