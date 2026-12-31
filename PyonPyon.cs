@@ -16,7 +16,7 @@ public class Options {
         set { AutoBoss=AutoExit=value; }
     }
     public bool ShouldSerializeFinale() { return false; }
-    public bool AutoBoss=true, AutoExit=true, Split=true, Rare=true, Giant=true, Drunk=true, Collide=true,
+    public bool AutoGif=true, AutoBoss=true, AutoExit=true, Split=true, Rare=true, Giant=true, Drunk=true, Collide=true,
         Mouse=true, Rest=true, Group=true, Windows=true, Multi=true, Full=true, Drag=false;
     static string FileName { get { return Path.Combine(Environment.GetFolderPath(
         Environment.SpecialFolder.LocalApplicationData),"FemmeSoulePyonPyon","options.xml"); } }
@@ -70,6 +70,7 @@ class Settings : Form {
         Number("Minutes","増える間隔（分）",1,60); Number("Limit","最大数（ボスを含む）",1,32);
         Number("Size","大きさ（px）",64,256); Number("Speed","速さ（%）",25,250);
         Number("Alpha","不透明度（%）",20,100);
+        Toggle("AutoGif","行動に合わせてGIFを自動切替");
         Toggle("Drag","つかんで投げる（クリック透過を解除）");
         Toggle("Full","全画面アプリ使用中は隠して一時停止");
         Toggle("Multi","複数モニターを移動");
@@ -127,27 +128,31 @@ static class Desktop {
 class Art : IDisposable {
     public Bitmap[,] Frames;
     int[] ends; int duration;
+    public double Seconds { get { return duration/1000.0; } }
     public Art(Image gif) {
-        int n=gif.GetFrameCount(FrameDimension.Time);
+        var dimension=new FrameDimension(gif.FrameDimensionsList[0]);
+        int n=gif.GetFrameCount(dimension);
         if(n>300 || (long)n*gif.Width*gif.Height>100000000) throw new Exception("GIFが大きすぎます。");
         byte[] delay=null;
         try {delay=gif.GetPropertyItem(0x5100).Value;} catch(ArgumentException){}
         ends=new int[n]; Frames=new Bitmap[2,n];
+        double scale=Math.Min(1,256.0/Math.Max(gif.Width,gif.Height));
+        int width=Math.Max(1,(int)(gif.Width*scale)),height=Math.Max(1,(int)(gif.Height*scale));
         using(var filter=new ImageAttributes()) {
             filter.SetColorMatrix(new ColorMatrix(new float[][] {
                 new float[]{.55f,.41f,.08f,0,0},new float[]{.35f,.35f,.08f,0,0},
                 new float[]{.2f,.14f,.04f,0,0},new float[]{0,0,0,1,0},new float[]{.12f,.06f,0,0,1}
             }));
             for(int i=0;i<n;i++) {
-                gif.SelectActiveFrame(FrameDimension.Time,i);
+                gif.SelectActiveFrame(dimension,i);
                 int ms=delay!=null && delay.Length>=4*i+4 ? BitConverter.ToInt32(delay,4*i)*10 : 100;
                 if(delay!=null && delay.Length==4 && n>1)
                     ms=BitConverter.ToInt32(gif.GetPropertyItem(0x5100).Value,0)*10;
                 duration+=Math.Max(20,Math.Min(60000,ms)); ends[i]=duration;
                 for(int j=0;j<2;j++) {
-                    var bmp=Frames[j,i]=new Bitmap(gif.Width,gif.Height);
+                    var bmp=Frames[j,i]=new Bitmap(width,height);
                     using(var g=Graphics.FromImage(bmp))
-                        g.DrawImage(gif,new Rectangle(0,0,bmp.Width,bmp.Height),0,0,gif.Width,gif.Height,GraphicsUnit.Pixel,j==1?filter:null);
+                        g.DrawImage(gif,new Rectangle(0,0,width,height),0,0,gif.Width,gif.Height,GraphicsUnit.Pixel,j==1?filter:null);
                 }
             }
         }
@@ -159,8 +164,45 @@ class Art : IDisposable {
     public void Dispose(){foreach(var b in Frames) if(b!=null)b.Dispose();}
 }
 
+// All pets share decoded frames. Individual playback clocks live on Pet.
+sealed class Wardrobe : IDisposable {
+    readonly Art[] clips=new Art[12];
+    public Wardrobe() {
+        try {
+            for(int i=1;i<=11;i++) {
+                string name=i==1?"mascot.gif":"pose"+i.ToString("00")+".gif";
+                using(var stream=typeof(Program).Assembly.GetManifestResourceStream(name)) {
+                    if(stream==null && i>1)continue;
+                    using(var gif=Image.FromStream(stream))clips[i]=new Art(gif);
+                }
+            }
+        } catch {Dispose();throw;}
+    }
+    public Art this[int id] {get{return clips[id]??clips[1];}}
+    public void Dispose(){foreach(var clip in clips)if(clip!=null)clip.Dispose();}
+}
+
 enum Act { Free, Chase, Flee, March, Gather, Scatter, Exit }
 static class Rules {
+    public static int Pose(Act mode,Pet p,double now,double time,Options o) {
+        if(!o.AutoGif)return 1;
+        if(mode==Act.Exit)return 9;
+        if(now<p.IntroUntil)return 11;
+        if(p.Held)return 7;
+        switch(mode) {
+            case Act.Chase:return 4;
+            case Act.Flee:return 3;
+            case Act.March:return 8;
+            case Act.Gather:return 6;
+            case Act.Scatter:return 5;
+        }
+        if(now<p.RestUntil)return 2;
+        if(now<p.HitUntil)return 7;
+        if(p.Boss)return 11;
+        if(now<p.GiantUntil)return 5;
+        if(o.Drunk && time>=300 && (now+p.Seed*3)%30<2.16)return 10;
+        return 1;
+    }
     public static bool BossDue(double t,Options o) { return o.AutoBoss && t>=3600; }
     public static Act Phase(double t,Options o) {
         if(o.AutoExit && t>=3900)return Act.Exit;
@@ -191,6 +233,12 @@ static class Rules {
 class Pet : Form {
     public double X,Y,VX,VY,RestUntil,GiantUntil,Offset,Seed;
     public bool Gold,Boss,Held;
+    public double IntroUntil,HitUntil,ClipStart;
+    public int Clip;
+    public Bitmap Picture(Wardrobe art,int id,double now) {
+        if(Clip!=id) {Clip=id;ClipStart=now;}
+        return art[id].At(now-ClipStart+(id==1?Seed:0),Gold);
+    }
     public IntPtr Ride;
     public int Radius {get{return Width/2;}}
     Bitmap frame; bool drag;
@@ -243,7 +291,7 @@ class Pet : Form {
 
 class Party : ApplicationContext {
     Options o=Options.Read();
-    readonly Art art;
+    readonly Wardrobe art;
     readonly Random rnd=new Random();
     readonly List<Pet> pets=new List<Pet>();
     readonly NotifyIcon tray=new NotifyIcon();
@@ -263,7 +311,7 @@ class Party : ApplicationContext {
         if(o.Multi)foreach(var screen in Screen.AllScreens)if(!screen.Primary)list.Add(screen.WorkingArea);
         areas=list.ToArray();
     }
-    public Party(Art a) {
+    public Party(Wardrobe a) {
         art=a; Areas();
         status=Item(Program.Title,delegate{});status.Enabled=false;
         Item("設定…",Edit);
@@ -317,7 +365,7 @@ class Party : ApplicationContext {
         if(parent!=null){p.X=parent.X;p.Y=parent.Y;p.VX=parent.VY;p.VY=parent.VX;}
         pets.Add(p);
     }
-    void Boss(){if(!ending && pets.Count>0){pets[0].Boss=true;boss=true;}}
+    void Boss(){if(!ending && pets.Count>0){pets[0].Boss=true;pets[0].IntroUntil=anim+art[11].Seconds;pets[0].Clip=0;boss=true;}}
     void Tick(object sender,EventArgs e) {
         double now=clock.Elapsed.TotalSeconds,elapsed=now-last;last=now;
         if(now>=nextPoll) {
@@ -358,6 +406,7 @@ class Party : ApplicationContext {
         double x=b.X-a.X,y=b.Y-a.Y,d=x*x+y*y,r=.65*(a.Radius+b.Radius);
         double dot=(a.VX-b.VX)*x+(a.VY-b.VY)*y;
         if(d<1 || d>r*r || dot<=0)return;
+        a.HitUntil=b.HitUntil=anim+art[7].Seconds;
         double k=dot/d;
         a.VX-=k*x;a.VY-=k*y;b.VX+=k*x;b.VY+=k*y;
     }
@@ -426,7 +475,9 @@ class Party : ApplicationContext {
                    Math.Min(p.Y-a1.Top,a1.Bottom-p.Y)<r+35 && rnd.Next(8)==0)Add(p);
             }
         }
-        p.Draw(art.At(anim+p.Seed,p.Gold),size);
+        int id=Rules.Pose(mode,p,anim,time,o);
+        if(art[id]==art[1])id=1;
+        p.Draw(p.Picture(art,id,anim),size);
     }
     protected override void ExitThreadCore() {
         timer.Stop();timer.Dispose();tray.Visible=false;tray.Dispose();menu.Dispose();
@@ -448,9 +499,7 @@ static class Program {
             if(!first){MessageBox.Show("起動中です。通知領域のアイコンを右クリックしてください。",Title);return;}
             SetProcessDPIAware();Application.EnableVisualStyles();
             try {
-                using(var stream=typeof(Program).Assembly.GetManifestResourceStream("mascot.gif"))
-                using(var gif=Image.FromStream(stream))
-                using(var art=new Art(gif))
+                using(var art=new Wardrobe())
                 using(var party=new Party(art))Application.Run(party);
             } catch(Exception e){MessageBox.Show(e.Message,Title);}
         }

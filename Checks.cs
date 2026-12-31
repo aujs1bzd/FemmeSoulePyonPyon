@@ -25,13 +25,31 @@ static class Checks {
             using(var legacy=new System.IO.StringReader("<Options><Finale>false</Finale></Options>"))
                 o=(Options)xml.Deserialize(legacy);
             if(Rules.BossDue(3600,o) || Rules.Phase(7200,o)==Act.Exit) return 14;
-            using(var s=typeof(Program).Assembly.GetManifestResourceStream("mascot.gif"))
-            using(var img=Image.FromStream(s))
-            using(var a=new Art(img)) {
-                if(a.Frames.GetLength(1)!=8 || a.At(0,false)!=a.At(1,false))return 15;
-            }
+            using(var art=new Wardrobe())
             using(var f=new Settings(o))
             using(var pet=new Pet()) {
+                int[] lengths={0,8,6,8,21,29,21,8,13,14,13,82};
+                for(int i=1;i<=11;i++) {
+                    var clip=art[i];
+                    if((i>1 && clip==art[1]) || clip.Frames.GetLength(1)!=lengths[i])return 15;
+                    if(pet.Picture(art,i,10)!=clip.Frames[0,0] || pet.Picture(art,i,10.4)==clip.Frames[0,0])return 21;
+                    pet.Gold=true;
+                    if(pet.Picture(art,i,10)!=clip.Frames[1,0])return 22;
+                    pet.Gold=false;
+                }
+                if(art[1].At(0,false)!=art[1].At(1,false))return 23;
+                int[] expectedIds={1,4,3,8,6,5,9};
+                foreach(Act mode in Enum.GetValues(typeof(Act)))
+                    if(Rules.Pose(mode,pet,0,0,o)!=expectedIds[(int)mode])return 24;
+                if(Rules.Pose(Act.Free,pet,30,300,o)!=10)return 25;
+                pet.RestUntil=2;
+                if(Rules.Pose(Act.Free,pet,1,0,o)!=2)return 26;
+                pet.HitUntil=4;
+                if(Rules.Pose(Act.Free,pet,3,0,o)!=7)return 27;
+                pet.Boss=true;pet.IntroUntil=9;
+                if(Rules.Pose(Act.March,pet,6,0,o)!=11 || Rules.Pose(Act.March,pet,10,0,o)!=8)return 28;
+                o.AutoGif=false;
+                if(Rules.Pose(Act.Exit,pet,10,0,o)!=1)return 29;
                 pet.Configure(o);
                 if(f.Handle==IntPtr.Zero || pet.Handle==IntPtr.Zero)return 16;
             }

@@ -14,5 +14,15 @@
     <Compile Include="PyonPyon.cs" />
     <Compile Include="Checks.cs" />
     <EmbeddedResource Include="stickers/01.gif" LogicalName="mascot.gif" />
+    <EmbeddedResource Include="stickers/02.gif" LogicalName="pose02.gif" />
+    <EmbeddedResource Include="stickers/03.gif" LogicalName="pose03.gif" />
+    <EmbeddedResource Include="stickers/04.gif" LogicalName="pose04.gif" />
+    <EmbeddedResource Include="stickers/05.gif" LogicalName="pose05.gif" />
+    <EmbeddedResource Include="stickers/06.gif" LogicalName="pose06.gif" />
+    <EmbeddedResource Include="stickers/07.gif" LogicalName="pose07.gif" />
+    <EmbeddedResource Include="stickers/08.gif" LogicalName="pose08.gif" />
+    <EmbeddedResource Include="stickers/09.gif" LogicalName="pose09.gif" />
+    <EmbeddedResource Include="stickers/10.gif" LogicalName="pose10.gif" />
+    <EmbeddedResource Include="stickers/11.gif" LogicalName="pose11.gif" />
   </ItemGroup>
 </Project>

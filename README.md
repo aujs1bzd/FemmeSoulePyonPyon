@@ -12,7 +12,25 @@ ZIP を展開して FemmeSoulePyonPyon.exe を起動してください。
 
 [SigStick「Femme Soule」](https://www.sigstick.com/pack/L8bWkXq07kONrnt5WUyA-femme-soule)（投稿者 chudiazai）の掲載順で11枚を収録。画像の権利は各権利者に帰属します。画像の二次利用許諾は確認していません。
 
-ZIPを展開し、stickers/index.html をブラウザで開くと全11枚を確認できます。既定は01番です。別の絵柄を使うにはアプリを終了し、好きなGIFを Start.cmd にドラッグ＆ドロップしてください。選んだ1枚を埋め込んで再ビルドします。通常のダブルクリックで再ビルドすると mascot.gif があれば優先し、なければ01番に戻ります。
+既定で行動ごとにGIFが切り替わります。通知領域のアイコンをダブルクリックし、「行動に合わせてGIFを自動切替」をオフにすると01番に固定できます。
+
+| GIF | 行動 |
+|---|---|
+| 01 | 通常移動 |
+| 02 | 休憩・ウィンドウに着地 |
+| 03 | カーソルから逃げる |
+| 04 | カーソルを追う |
+| 05 | 巨大化・四散 |
+| 06 | 集合 |
+| 07 | 仲間と衝突・ドラッグ中 |
+| 08 | 行進 |
+| 09 | 退場 |
+| 10 | 千鳥足が有効なとき、5分経過後の通常移動中に約30秒ごと |
+| 11 | ボス登場・ボスの通常移動 |
+
+通知領域の右クリックメニューで追跡、逃走、行進、集合、ボス登場をすぐに試せます。ボス登場の最初の一周は退場以外の動作より優先します。
+
+stickers/index.html で全11枚を確認できます。別のGIFを Start.cmd にドラッグ＆ドロップすると1枚固定の .NET Framework 版を生成します。自動切替に戻すには mascot.gif を置かずに Start.cmd をダブルクリックしてください。
 
 ![01](stickers/01.gif) ![02](stickers/02.gif) ![03](stickers/03.gif) ![04](stickers/04.gif) ![05](stickers/05.gif) ![06](stickers/06.gif) ![07](stickers/07.gif) ![08](stickers/08.gif) ![09](stickers/09.gif) ![10](stickers/10.gif) ![11](stickers/11.gif)
 
