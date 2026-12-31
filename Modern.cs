@@ -118,6 +118,9 @@ sealed class Settings : Surface, IDisposable {
 sealed class Flyout : Surface {
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h,int attr,ref int val,int len);
     public Action Selected;
+    internal static double Fit(double desired,double start,double end,double extent){
+        return Math.Clamp(desired,start+4,Math.Max(start+4,end-extent-4));
+    }
     public Flyout(string status){
         WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;ShowInTaskbar=false;
         Width=310;SizeToContent=SizeToContent.Height;root.Margin=new Thickness(8);
@@ -129,12 +132,13 @@ sealed class Flyout : Surface {
             var helper=new WindowInteropHelper(this);int rounded=2;
             DwmSetWindowAttribute(helper.Handle,33,ref rounded,4);
             var scale=VisualTreeHelper.GetDpi(this);
-            MaxHeight=area.Height/scale.DpiScaleY-12;
+            MaxWidth=Math.Max(1,area.Width/scale.DpiScaleX-12);
+            MaxHeight=Math.Max(1,area.Height/scale.DpiScaleY-12);
         };
         Loaded+=delegate{
             var scale=VisualTreeHelper.GetDpi(this);
-            Left=Math.Clamp(point.X/scale.DpiScaleX,area.Left/scale.DpiScaleX+4,area.Right/scale.DpiScaleX-ActualWidth-4);
-            Top=Math.Clamp(point.Y/scale.DpiScaleY-ActualHeight,area.Top/scale.DpiScaleY+4,area.Bottom/scale.DpiScaleY-ActualHeight-4);
+            Left=Fit(point.X/scale.DpiScaleX,area.Left/scale.DpiScaleX,area.Right/scale.DpiScaleX,ActualWidth);
+            Top=Fit(point.Y/scale.DpiScaleY-ActualHeight,area.Top/scale.DpiScaleY,area.Bottom/scale.DpiScaleY,ActualHeight);
             Activate();MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
         };
         // Deactivation can occur during Close itself. Never close recursively.

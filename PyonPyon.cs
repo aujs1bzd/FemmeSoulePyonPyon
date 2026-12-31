@@ -32,9 +32,17 @@ public class Options {
         } catch(Exception) {}
         return new Options();
     }
-    public void Save() {
-        Directory.CreateDirectory(Path.GetDirectoryName(FileName));
-        using(var f=File.Create(FileName)) new XmlSerializer(typeof(Options)).Serialize(f,this);
+    public void Save()=>SaveTo(FileName);
+    internal void SaveTo(string path) {
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+        try {
+            using(var f=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){
+                new XmlSerializer(typeof(Options)).Serialize(f,this);
+                f.Flush(true);
+            }
+            File.Move(temp,path,true);
+        } finally {File.Delete(temp);}
     }
 }
 
@@ -62,7 +70,7 @@ static class Desktop {
 }
 
 class Art : IDisposable {
-    public Bitmap[,] Frames;
+    public Bitmap[] Frames;
     int[] ends; int duration;
     public double Seconds { get { return duration/1000.0; } }
     public Art(Image gif) {
@@ -71,31 +79,25 @@ class Art : IDisposable {
         if(n>300 || (long)n*gif.Width*gif.Height>100000000) throw new Exception("GIFが大きすぎます。");
         byte[] delay=null;
         try {delay=gif.GetPropertyItem(0x5100).Value;} catch(ArgumentException){}
-        ends=new int[n]; Frames=new Bitmap[2,n];
+        ends=new int[n]; Frames=new Bitmap[n];
         double scale=Math.Min(1,256.0/Math.Max(gif.Width,gif.Height));
         int width=Math.Max(1,(int)(gif.Width*scale)),height=Math.Max(1,(int)(gif.Height*scale));
-        using(var filter=new ImageAttributes()) {
-            filter.SetColorMatrix(new ColorMatrix(new float[][] {
-                new float[]{.55f,.41f,.08f,0,0},new float[]{.35f,.35f,.08f,0,0},
-                new float[]{.2f,.14f,.04f,0,0},new float[]{0,0,0,1,0},new float[]{.12f,.06f,0,0,1}
-            }));
+        try {
             for(int i=0;i<n;i++) {
                 gif.SelectActiveFrame(dimension,i);
                 int ms=delay!=null && delay.Length>=4*i+4 ? BitConverter.ToInt32(delay,4*i)*10 : 100;
                 if(delay!=null && delay.Length==4 && n>1)
                     ms=BitConverter.ToInt32(gif.GetPropertyItem(0x5100).Value,0)*10;
                 duration+=Math.Max(20,Math.Min(60000,ms)); ends[i]=duration;
-                for(int j=0;j<2;j++) {
-                    var bmp=Frames[j,i]=new Bitmap(width,height);
-                    using(var g=Graphics.FromImage(bmp))
-                        g.DrawImage(gif,new Rectangle(0,0,width,height),0,0,gif.Width,gif.Height,GraphicsUnit.Pixel,j==1?filter:null);
-                }
+                var bmp=Frames[i]=new Bitmap(width,height,PixelFormat.Format32bppPArgb);
+                using var g=Graphics.FromImage(bmp);
+                g.DrawImage(gif,new Rectangle(0,0,width,height),0,0,gif.Width,gif.Height,GraphicsUnit.Pixel);
             }
-        }
+        } catch {Dispose();throw;}
     }
-    public Bitmap At(double t,bool gold) {
+    public Bitmap At(double t) {
         int p=(int)(t*1000%duration),i=0; while(p>=ends[i])i++;
-        return Frames[gold?1:0,i];
+        return Frames[i];
     }
     public void Dispose(){foreach(var b in Frames) if(b!=null)b.Dispose();}
 }
@@ -166,6 +168,7 @@ static class Rules {
     }
     public static int Count(double t,Options o){return Math.Min(o.Limit,1+(int)(t/(60*o.Minutes)));}
     public static Rectangle Nearest(Rectangle[] areas,double x,double y) {
+        if(areas.Length==1)return areas[0];
         double best=double.MaxValue; Rectangle result=areas[0];
         foreach(var a in areas) {
             double dx=x-Math.Max(a.Left,Math.Min(a.Right-1,x)),dy=y-Math.Max(a.Top,Math.Min(a.Bottom-1,y));
@@ -182,22 +185,22 @@ class Pet : Form {
     public int Clip,DisplaySize;
     public Bitmap Picture(Wardrobe art,int id,double now) {
         if(Clip!=id) {Clip=id;ClipStart=now;}
-        return art[id].At(now-ClipStart+(id==1?Seed:0),Gold);
+        return art[id].At(now-ClipStart+(id==1?Seed:0));
     }
     public IntPtr Ride;
-    public int Radius {get{return Width/2;}}
     Bitmap frame; bool drag;
     Point mouse; Stopwatch watch=new Stopwatch();
     public Pet() {
         FormBorderStyle=FormBorderStyle.None; StartPosition=FormStartPosition.Manual;
-        ShowInTaskbar=false; TopMost=true; DoubleBuffered=true;
-        
+        ShowInTaskbar=false; TopMost=true;
         AutoScaleMode=AutoScaleMode.None;
     }
     public void Configure(Options o) {
         if(drag!=o.Drag) {drag=o.Drag; Held=false; if(IsHandleCreated) RecreateHandle();}
+        if(!o.Rare)Gold=false;
         alpha=(byte)(o.Alpha*255/100);
     }
+    protected override void OnHandleDestroyed(EventArgs e){painted=IntPtr.Zero;base.OnHandleDestroyed(e);}
     protected override bool ShowWithoutActivation {get{return true;}}
     protected override CreateParams CreateParams {
         get {var p=base.CreateParams; p.ExStyle|=0x08080000 | (drag?0:32);return p;}
@@ -225,35 +228,87 @@ class Pet : Form {
     [DllImport("user32.dll",SetLastError=true)]
     static extern bool UpdateLayeredWindow(IntPtr hwnd,IntPtr screen,ref Point pos,ref Size size,
         IntPtr dc,ref Point origin,uint key,ref uint blend,uint flags);
+    [StructLayout(LayoutKind.Sequential)]
+    struct Header {
+        public uint length;
+        public int width,height;
+        public ushort planes,bits;
+        public uint compression,bytes,xppm,yppm,colors,important;
+    }
+    [DllImport("gdi32.dll",SetLastError=true)]
+    static extern IntPtr CreateDIBSection(IntPtr dc,ref Header info,uint usage,out IntPtr bits,IntPtr section,uint offset);
+    [DllImport("user32.dll",SetLastError=true)]
+    static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int w,int h,uint flags);
     IntPtr dc,original,surface;
+    Bitmap pixels;
+    ImageAttributes filter;
     int side;
-    byte alpha=255;
-    protected override void Dispose(bool disposing){
+    bool tinted;
+    byte alpha=255,lastAlpha;
+    Point lastPoint;
+    IntPtr painted;
+    internal int Allocations {get;private set;}
+    void ReleaseBuffer(){
+        pixels?.Dispose();pixels=null;
         if(dc!=IntPtr.Zero){
-            SelectObject(dc,original);DeleteObject(surface);DeleteDC(dc);dc=IntPtr.Zero;
+            if(original!=IntPtr.Zero)SelectObject(dc,original);
+            DeleteDC(dc);dc=original=IntPtr.Zero;
         }
+        if(surface!=IntPtr.Zero){DeleteObject(surface);surface=IntPtr.Zero;}
+        side=0;
+    }
+    protected override void Dispose(bool disposing){
+        ReleaseBuffer();filter?.Dispose();filter=null;
         base.Dispose(disposing);
     }
+    // Top-down premultiplied BGRA. GDI+ writes directly to the bitmap selected
+    // into the source DC. Only a resize requires a new native surface.
+    void ResizeBuffer(int size){
+        ReleaseBuffer();
+        var h=new Header{length=40,width=size,height=-size,planes=1,bits=32};
+        try {
+            dc=CreateCompatibleDC(IntPtr.Zero);
+            if(dc==IntPtr.Zero)throw new System.ComponentModel.Win32Exception();
+            surface=CreateDIBSection(dc,ref h,0,out var data,IntPtr.Zero,0);
+            if(surface==IntPtr.Zero)throw new System.ComponentModel.Win32Exception();
+            original=SelectObject(dc,surface);
+            if(original==IntPtr.Zero)throw new System.ComponentModel.Win32Exception();
+            pixels=new Bitmap(size,size,size*4,PixelFormat.Format32bppPArgb,data);
+            side=size;Allocations++;
+        } catch {ReleaseBuffer();throw;}
+    }
     public void Draw(Bitmap b,int size) {
-        if(frame!=b || side!=size){
-            using var pixels=new Bitmap(size,size,PixelFormat.Format32bppPArgb);
+        bool changed=frame!=b || side!=size || tinted!=Gold;
+        if(changed){
+            if(side!=size)ResizeBuffer(size);
+            if(Gold && filter==null){
+                filter=new ImageAttributes();
+                filter.SetColorMatrix(new ColorMatrix(new float[][] {
+                    new float[]{.55f,.41f,.08f,0,0},new float[]{.35f,.35f,.08f,0,0},
+                    new float[]{.2f,.14f,.04f,0,0},new float[]{0,0,0,1,0},new float[]{.12f,.06f,0,0,1}
+                }));
+            }
             using(var g=Graphics.FromImage(pixels)){
+                g.Clear(Color.Transparent);
                 double scale=(double)size/Math.Max(b.Width,b.Height);
                 int w=(int)(scale*b.Width),h=(int)(scale*b.Height);
                 g.CompositingMode=System.Drawing.Drawing2D.CompositingMode.SourceCopy;
-                g.DrawImage(b,new Rectangle((size-w)/2,(size-h)/2,w,h),0,0,b.Width,b.Height,GraphicsUnit.Pixel);
+                g.DrawImage(b,new Rectangle((size-w)/2,(size-h)/2,w,h),0,0,b.Width,b.Height,GraphicsUnit.Pixel,Gold?filter:null);
             }
-            if(dc==IntPtr.Zero)dc=CreateCompatibleDC(IntPtr.Zero);
-            var next=pixels.GetHbitmap(Color.FromArgb(0));
-            var old=SelectObject(dc,next);
-            if(surface==IntPtr.Zero)original=old;else DeleteObject(surface);
-            surface=next;frame=b;side=size;
+            frame=b;tinted=Gold;
         }
         var dest=new Point((int)X-size/2,(int)Y-size/2);
+        if(!changed && painted==Handle && lastAlpha==alpha && Visible){
+            // SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE
+            if(dest==lastPoint || SetWindowPos(Handle,IntPtr.Zero,dest.X,dest.Y,0,0,0x15)){
+                lastPoint=dest;return;
+            }
+        }
         var origin=Point.Empty;var bounds=new Size(size,size);
         uint blend=0x01000000u|((uint)alpha<<16);
         if(!UpdateLayeredWindow(Handle,IntPtr.Zero,ref dest,ref bounds,dc,ref origin,0,ref blend,2))
             throw new System.ComponentModel.Win32Exception();
+        painted=Handle;lastPoint=dest;lastAlpha=alpha;
         if(!Visible)Show();
     }
 }
@@ -308,7 +363,8 @@ class Party : ApplicationContext {
     readonly Timer timer=new Timer();
     readonly Stopwatch clock=Stopwatch.StartNew();
     Rectangle[] areas;
-    double last,time,anim,nextPoll,nextSpawn,forcedUntil,exitTime,info;
+    double last,time,anim,nextPoll,nextSpawn,forcedUntil,exitTime;
+    int reportedCount;
     bool paused,hidden,preview,boss,ending,manualExit;
     Act forced,prior;
     void Post(Action command)=>System.Windows.Application.Current.Dispatcher.BeginInvoke(command);
@@ -348,7 +404,11 @@ class Party : ApplicationContext {
         return menu.Selected;
     }
     void Areas() {
-        var list=new List<Rectangle>(); list.Add(Screen.PrimaryScreen.WorkingArea);
+        var primary=Screen.PrimaryScreen;
+        if(primary==null || primary.WorkingArea.Width<2 || primary.WorkingArea.Height<2){
+            areas??=new[]{new Rectangle(0,0,1280,720)};return;
+        }
+        var list=new List<Rectangle>();list.Add(primary.WorkingArea);
         if(o.Multi)foreach(var screen in Screen.AllScreens)if(!screen.Primary)list.Add(screen.WorkingArea);
         areas=list.ToArray();
     }
@@ -375,7 +435,7 @@ class Party : ApplicationContext {
     }
     void Reset() {
         while(pets.Count>0)Remove();
-        time=anim=exitTime=forcedUntil=info=0;boss=manualExit=ending=paused=preview=false;
+        time=anim=exitTime=forcedUntil=0;prior=Act.Free;boss=manualExit=ending=paused=preview=false;
         nextSpawn=o.Minutes*60;Add(null);
     }
     void Remove(){int i=pets.Count-1;pets[i].Dispose();pets.RemoveAt(i);}
@@ -393,12 +453,25 @@ class Party : ApplicationContext {
     void Boss(){if(!ending && pets.Count>0){pets[0].Boss=true;pets[0].IntroUntil=anim+art[11].Seconds;pets[0].Clip=0;boss=true;}}
     void Tick(object sender,EventArgs e) {
         double now=clock.Elapsed.TotalSeconds,elapsed=now-last;last=now;
+        if(dialog)return;
+        bool wasHidden=hidden;
         if(now>=nextPoll) {
-            nextPoll=now+.15;Areas();hidden=Desktop.Poll() && o.Full;
+            nextPoll=now+.15;Areas();hidden=(o.Full || o.Windows) && Desktop.Poll() && o.Full;
             if(hidden)foreach(var p in pets)p.Hide();
         }
+        int interval=hidden || paused ? 150 : 16;
+        if(timer.Interval!=interval)timer.Interval=interval;
         if(hidden)return;
-        if(paused){foreach(var p in pets)if(!p.Visible && p.IsHandleCreated)p.Show();return;}
+        if(wasHidden)elapsed=0;
+        if(paused){
+            for(int i=0;i<pets.Count;i++){
+                var pet=pets[i];
+                pet.DisplaySize=SizeFor(pet);
+                if(!ending && !pet.Held)KeepOnScreen(pet);
+                PaintPet(pet,prior);
+            }
+            return;
+        }
         double dt=Math.Min(.05,elapsed);anim+=dt;
         if(!ending)time+=Math.Min(elapsed,1)*(preview?60:1);
         if(!ending && time>=nextSpawn){Add(null);nextSpawn+=o.Minutes*60;}
@@ -407,8 +480,8 @@ class Party : ApplicationContext {
         if(mode==Act.Exit)ending=true;
         if(ending){exitTime+=dt;mode=Act.Exit;if(exitTime>=8){ExitThread();return;}}
         else if(anim<forcedUntil)mode=forced==Act.Gather && anim>forcedUntil-3?Act.Scatter:forced;
-        if(anim>=info){
-            info=anim+.4;
+        if(reportedCount!=pets.Count){
+            reportedCount=pets.Count;
             tray.Text=Program.Title+"  "+pets.Count+"体 ｜ 右クリックで終了";
         }
         int n=pets.Count;
@@ -422,13 +495,25 @@ class Party : ApplicationContext {
                 changed|=Spacing.Separate(pets[i],pets[j],areas,i*37+j);
             if(!changed)break;
         }
-        for(int i=0;i<n;i++) {
-            Pet p=pets[i];
-            int id=Rules.Pose(mode,p,anim,time,o);
-            if(art[id]==art[1])id=1;
-            p.Draw(p.Picture(art,id,anim),p.DisplaySize);
-        }
+        for(int i=0;i<n;i++)PaintPet(pets[i],mode);
         prior=mode;
+    }
+    void PaintPet(Pet p,Act mode){
+        int id=Rules.Pose(mode,p,anim,time,o);
+        if(art[id]==art[1])id=1;
+        p.Draw(p.Picture(art,id,anim),p.DisplaySize);
+    }
+    int SizeFor(Pet p){
+        var home=Rules.Nearest(areas,p.X,p.Y);
+        return Math.Min(o.Size*(p.Boss?3:anim<p.GiantUntil?2:1),Math.Min(home.Width,home.Height)/2);
+    }
+    void KeepOnScreen(Pet p){
+        var a=Rules.Nearest(areas,p.X,p.Y);
+        if(a.Contains((int)p.X,(int)p.Y))return;
+        int r=p.DisplaySize/2;
+        p.X=Math.Clamp(p.X,a.Left+r,a.Right-r);
+        p.Y=Math.Clamp(p.Y,a.Top+r,a.Bottom-r);
+        p.RestUntil=0;p.Ride=IntPtr.Zero;
     }
     void Bounce(Pet a,Pet b) {
         if(a.Held || b.Held || a.RestUntil>anim || b.RestUntil>anim)return;
@@ -442,10 +527,11 @@ class Party : ApplicationContext {
     void MovePet(int i,int n,double dt,Act mode) {
         Pet p=pets[i];Rectangle home=areas[0];
         if(o.Giant && !p.Boss && anim>p.GiantUntil && rnd.NextDouble()<dt/150)p.GiantUntil=anim+6;
-        int size=Math.Min(o.Size*(p.Boss?3:anim<p.GiantUntil?2:1),Math.Min(home.Width,home.Height)/2);
+        int size=SizeFor(p);
         p.DisplaySize=size;
         int r=size/2;
         if(!p.Held || ending) {
+            if(!ending)KeepOnScreen(p);
             if(mode!=Act.Free){p.RestUntil=0;p.Ride=IntPtr.Zero;}
             if(mode==Act.March || mode==Act.Gather || mode==Act.Exit) {
                 bool march=mode!=Act.Gather;
@@ -462,7 +548,7 @@ class Party : ApplicationContext {
             } else if(p.RestUntil>anim) {
                 if(p.Ride!=IntPtr.Zero) {
                     if(p.Ride!=Desktop.Front || Desktop.Bounds.IsEmpty)p.RestUntil=0;
-                    else {p.X=Desktop.Bounds.Left+Math.Min(Desktop.Bounds.Width,p.Offset);p.Y=Desktop.Bounds.Top-r;}
+                    else {p.X=Desktop.Bounds.Left+Math.Min(Desktop.Bounds.Width,p.Offset);p.Y=Desktop.Bounds.Top-r;KeepOnScreen(p);}
                 }
             } else {
                 p.Ride=IntPtr.Zero;

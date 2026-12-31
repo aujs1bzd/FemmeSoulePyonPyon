@@ -7,6 +7,15 @@ static class Checks {
         try {
             if (!RuntimeInformation.ProcessArchitecture.ToString().Equals(expected,StringComparison.OrdinalIgnoreCase)) return 10;
             var o=new Options();
+            var dir=System.IO.Directory.CreateTempSubdirectory();
+            try {
+                var path=System.IO.Path.Combine(dir.FullName,"options.xml");
+                o.SaveTo(path);
+                new Options{Limit=31}.SaveTo(path);
+                using(var file=System.IO.File.OpenRead(path))
+                    if(((Options)new System.Xml.Serialization.XmlSerializer(typeof(Options)).Deserialize(file)).Limit!=31)return 42;
+                if(dir.GetFiles().Length!=1)return 43;
+            } finally {dir.Delete(true);}
             if(Rules.Count(299.99,o)!=1 || Rules.Count(300,o)!=2 || Rules.Count(3600,o)!=12) return 11;
             if(Rules.BossDue(3599.99,o) || !Rules.BossDue(3600,o)) return 12;
             if(Rules.Phase(3899.99,o)==Act.Exit || Rules.Phase(3900,o)!=Act.Exit) return 13;
@@ -41,16 +50,16 @@ static class Checks {
             using(var art=new Wardrobe())
             using(var f=new Settings(o))
             using(var pet=new Pet()) {
+                long decodedBytes=0;
                 int[] lengths={0,8,6,8,21,29,21,8,13,14,13,82};
                 for(int i=1;i<=11;i++) {
                     var clip=art[i];
-                    if((i>1 && clip==art[1]) || clip.Frames.GetLength(1)!=lengths[i])return 15;
-                    if(pet.Picture(art,i,10)!=clip.Frames[0,0] || pet.Picture(art,i,10.4)==clip.Frames[0,0])return 21;
-                    pet.Gold=true;
-                    if(pet.Picture(art,i,10)!=clip.Frames[1,0])return 22;
-                    pet.Gold=false;
+                    if((i>1 && clip==art[1]) || clip.Frames.Length!=lengths[i])return 15;
+                    if(pet.Picture(art,i,10)!=clip.Frames[0] || pet.Picture(art,i,10.4)==clip.Frames[0])return 21;
+                    foreach(var frame in clip.Frames)decodedBytes+=4L*frame.Width*frame.Height;
                 }
-                if(art[1].At(0,false)!=art[1].At(1,false))return 23;
+                if(decodedBytes>54L*1024*1024)return 41;
+                if(art[1].At(0)!=art[1].At(1))return 23;
                 int[] expectedIds={1,4,3,8,6,5,9};
                 foreach(Act mode in Enum.GetValues(typeof(Act)))
                     if(Rules.Pose(mode,pet,0,0,o)!=expectedIds[(int)mode])return 24;
@@ -81,8 +90,24 @@ static class Checks {
                 for(int tab=0;tab<4;tab++)f.ShowPage(tab);
                 if(Program.AppIcon.Width!=64)return 33;
                 pet.Configure(o);
-                pet.X=320;pet.Y=320;pet.Draw(art[1].Frames[0,0],160);
-                pet.X+=80;pet.Draw(art[11].Frames[0,0],300);pet.Hide();
+                pet.X=320;pet.Y=320;pet.Draw(art[1].Frames[0],160);
+                pet.X+=80;pet.Draw(art[11].Frames[0],300);pet.Hide();
+                if(pet.Allocations!=2)return 44;
+                var crowd=new System.Collections.Generic.List<Pet>();
+                try{
+                    for(int i=0;i<32;i++)crowd.Add(new Pet{Gold=i%2==0,X=100+i%8*90,Y=100+i/8*90});
+                    for(int tick=0;tick<120;tick++)foreach(var actor in crowd){
+                        actor.X+=1;
+                        actor.Draw(art[1].Frames[(tick/3)%8],80);
+                        if(actor.Allocations!=1)return 45;
+                    }
+                    foreach(var actor in crowd){
+                        actor.Configure(new Options{Rare=false,Alpha=60,Drag=true});
+                        actor.Draw(art[1].Frames[7],80);
+                        if(actor.Gold || actor.Allocations!=1)return 46;
+                    }
+                } finally {foreach(var actor in crowd)actor.Dispose();}
+                if(Flyout.Fit(-50,-200,0,310)!=-196 || Flyout.Fit(700,0,800,310)!=486)return 47;
                 var popup=new Flyout("12体");popup.Item("＋","追加",()=>{});popup.Line();
                 popup.ContentRendered+=delegate{popup.Close();};
                 popup.ShowDialog();

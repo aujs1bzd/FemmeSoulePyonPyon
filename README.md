@@ -86,4 +86,4 @@ dotnet publish FemmeSoulePyonPyon.csproj -c Release -r win-x64 --self-contained 
 (Start-Process .\publish\FemmeSoulePyonPyon.exe -ArgumentList '--self-test','x64' -Wait -PassThru).ExitCode
 ```
 
-終了コード 0 が成功です。テストは画面にマスコットを表示せずに終了します。
+終了コード 0 が成功です。テスト中は設定画面やマスコットが一時的に表示されます。32体×120回の描画で各個体の描画バッファが同じサイズで再確保されないこと、設定ファイルの置き換え、設定の再表示も確認します。
