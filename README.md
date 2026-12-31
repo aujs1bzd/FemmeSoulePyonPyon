@@ -10,8 +10,6 @@ ZIP を展開して FemmeSoulePyonPyon.exe を起動してください。
 
 ## スタンプ一覧
 
-[SigStick「Femme Soule」](https://www.sigstick.com/pack/L8bWkXq07kONrnt5WUyA-femme-soule)（投稿者 chudiazai）の掲載順で11枚を収録。画像の権利は各権利者に帰属します。画像の二次利用許諾は確認していません。
-
 既定で行動ごとにGIFが切り替わります。通知領域のアイコンをダブルクリックし、「行動に合わせてGIFを自動切替」をオフにすると01番に固定できます。
 
 | GIF | 行動 |
