@@ -52,13 +52,13 @@ static class Program {
     [STAThread]
     static void Main() {
         bool first;
-        using (var mutex = new System.Threading.Mutex(true, "Local\\PyonPyonDesktop", out first)) {
+        using (var mutex = new System.Threading.Mutex(true, "Local\\FemmeSoulePyonPyonDesktop", out first)) {
             if (!first) return;
             Application.EnableVisualStyles();
             try {
                 using (var stream = typeof(Program).Assembly.GetManifestResourceStream("mascot.gif"))
                 using (var gif = Image.FromStream(stream)) Run(gif);
-            } catch (Exception ex) { MessageBox.Show(ex.Message,"PyonPyon"); }
+            } catch (Exception ex) { MessageBox.Show(ex.Message,"ファム・スール ぴょんぴょん"); }
         }
     }
     static void Run(Image gif) {
@@ -91,7 +91,7 @@ static class Program {
             menu.Items.Add("終了",null,delegate { Application.ExitThread(); });
             tray.ContextMenuStrip = menu;
             tray.Icon = SystemIcons.Application;
-            tray.Text = "PyonPyon | ダブルクリックで終了";
+            tray.Text = "ファム・スール ぴょんぴょん | ダブルクリックで終了";
             tray.DoubleClick += delegate { Application.ExitThread(); };
             tray.Visible = true;
             timer.Interval = 16;
@@ -104,7 +104,7 @@ static class Program {
                     var s = new Sprite(random,area,size);
                     sprites.Add(s);
                     s.Show();
-                    tray.Text = "PyonPyon  " + sprites.Count + "体 | ダブルクリックで終了";
+                    tray.Text = "ファム・スール ぴょんぴょん  " + sprites.Count + "体 | ダブルクリックで終了";
                 }
                 for (int i=0;i<sprites.Count;i++) {
                     int phase = (int)((now+i*173L)%duration);
