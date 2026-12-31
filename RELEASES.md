@@ -7,6 +7,7 @@ Newest first. Select a version to see its downloads.
 
 | 公開日時 / Published (JST) | Version | 区分 / Channel |
 | --- | --- | --- |
+| 2026-12-31 19:34:41 | [v1.0.0](https://github.com/aujs1bzd/FemmeSoulePyonPyon/releases/tag/v1.0.0) | 正式版 / Stable |
 | 2026-12-31 15:59:47 | [v0.1.10 (build-13)](https://github.com/aujs1bzd/FemmeSoulePyonPyon/releases/tag/build-13) | 開発版 / Preview |
 | 2026-12-31 15:26:09 | [v0.1.9 (build-12)](https://github.com/aujs1bzd/FemmeSoulePyonPyon/releases/tag/build-12) | 開発版 / Preview |
 | 2026-12-31 12:15:06 | [v0.1.8 (build-11)](https://github.com/aujs1bzd/FemmeSoulePyonPyon/releases/tag/build-11) | 開発版 / Preview |
