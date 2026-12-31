@@ -68,6 +68,10 @@ static class Checks {
                 for(int tab=0;tab<4;tab++)f.ShowPage(tab);
                 if(Program.AppIcon.Width!=64)return 33;
                 pet.Configure(o);
+                pet.X=320;pet.Y=320;pet.Draw(art[1].Frames[0,0],160);
+                pet.X+=80;pet.Draw(art[11].Frames[0,0],300);pet.Hide();
+                var popup=new Flyout("12体");popup.Item("＋","追加",()=>{});popup.Line();
+                new System.Windows.Interop.WindowInteropHelper(popup).EnsureHandle();popup.Close();
                 if(f.Handle==IntPtr.Zero || pet.Handle==IntPtr.Zero)return 16;
             }
             return 0;

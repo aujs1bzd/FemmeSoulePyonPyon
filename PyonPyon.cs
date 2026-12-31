@@ -37,141 +37,6 @@ public class Options {
     }
 }
 
-sealed class SwitchRow : CheckBox {
-    public SwitchRow(string label) {
-        Text=AccessibleName=label;
-        AutoSize=false; Size=new Size(504,46);Margin=new Padding(0,0,0,5);
-        Cursor=Cursors.Hand;BackColor=Color.White;DoubleBuffered=true;
-        FlatStyle=FlatStyle.Flat;
-    }
-    protected override void OnCheckedChanged(EventArgs e){base.OnCheckedChanged(e);Invalidate();}
-    protected override void OnPaint(PaintEventArgs e) {
-        var g=e.Graphics;
-        g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-        int d=Height/2,x=Width-3*d,y=Height/4;
-        bool hover=ClientRectangle.Contains(PointToClient(Cursor.Position));
-        g.Clear(hover?Color.FromArgb(254,239,244):BackColor);
-        TextRenderer.DrawText(g,Text,Font,new Rectangle(d*2/3,0,x-d,Height),ForeColor,
-            TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis);
-        using(var b=new SolidBrush(Checked?Settings.Accent:Color.FromArgb(139,139,155))) {
-            g.FillEllipse(b,x,y,d,d);g.FillEllipse(b,x+d,y,d,d);g.FillRectangle(b,x+d/2,y,d,d);
-        }
-        int pad=Math.Max(2,d/8);
-        g.FillEllipse(Brushes.White,x+(Checked?d:0)+pad,y+pad,d-pad*2,d-pad*2);
-        if(Focused && ShowFocusCues)ControlPaint.DrawFocusRectangle(g,new Rectangle(3,3,Width-6,Height-6));
-    }
-}
-
-class Settings : Form {
-    public Options Result;
-    public static readonly Color Accent=Color.FromArgb(164,45,91);
-    static readonly Color Ink=Color.FromArgb(49,34,55),Paper=Color.FromArgb(247,244,248);
-    readonly Dictionary<string,Control> inputs=new Dictionary<string,Control>();
-    readonly List<FlowLayoutPanel> pages=new List<FlowLayoutPanel>();
-    readonly List<Button> tabs=new List<Button>();
-    readonly Panel content=new Panel {Dock=DockStyle.Fill};
-    readonly FlowLayoutPanel nav=new FlowLayoutPanel {Dock=DockStyle.Top,Height=54,Padding=new Padding(18,8,0,0)};
-    FlowLayoutPanel list;
-    static Button ButtonFor(string text,int width) {
-        var b=new Button {Text=text,Width=width,Height=36,FlatStyle=FlatStyle.Flat,BackColor=Color.White,
-            ForeColor=Ink,Cursor=Cursors.Hand,Margin=new Padding(0,0,6,0),UseVisualStyleBackColor=false};
-        b.FlatAppearance.BorderSize=0;
-        return b;
-    }
-    public void ShowPage(int selected) {
-        for(int i=0;i<pages.Count;i++) {
-            pages[i].Visible=i==selected;
-            tabs[i].BackColor=i==selected?Accent:Color.White;
-            tabs[i].ForeColor=i==selected?Color.White:Ink;
-        }
-        pages[selected].BringToFront();
-    }
-    void Page(string name) {
-        int index=pages.Count;
-        var b=ButtonFor(name,125); b.Click+=delegate{ShowPage(index);};
-        tabs.Add(b);nav.Controls.Add(b);
-        list=new FlowLayoutPanel {Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,
-            Padding=new Padding(18,4,0,0),AutoScroll=true,WrapContents=false,Visible=false};
-        pages.Add(list); content.Controls.Add(list);
-    }
-    void Number(string key,string label,int min,int max) {
-        var p=new Panel { Width=504,Height=50,BackColor=Color.White,Margin=new Padding(0,0,0,5) };
-        p.Controls.Add(new Label { Text=label,Left=15,Width=300,Height=50,TextAlign=ContentAlignment.MiddleLeft });
-        var v=new NumericUpDown { Left=375,Top=12,Width=110,Minimum=min,Maximum=max,AccessibleName=label,
-            TextAlign=HorizontalAlignment.Center,ForeColor=Ink,BorderStyle=BorderStyle.FixedSingle };
-        p.Controls.Add(v); list.Controls.Add(p); inputs[key]=v;
-    }
-    void Toggle(string key,string label) {
-        var c=new SwitchRow(label);
-        list.Controls.Add(c); inputs[key]=c;
-    }
-    void LoadValues(Options o) {
-        foreach(var field in typeof(Options).GetFields()) {
-            Control c=inputs[field.Name];
-            if(c is CheckBox) ((CheckBox)c).Checked=(bool)field.GetValue(o);
-            else ((NumericUpDown)c).Value=(int)field.GetValue(o);
-        }
-    }
-    public Settings(Options o) {
-        SuspendLayout();
-        AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
-        Text=Program.Title+"  /  設定";Icon=Program.AppIcon;
-        Font=new Font("Yu Gothic UI",10);ForeColor=Ink;BackColor=Paper;
-        FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;MinimizeBox=false;
-        StartPosition=FormStartPosition.CenterScreen;ClientSize=new Size(556,564);
-        var header=new Panel {Dock=DockStyle.Top,Height=84,BackColor=Ink};
-        var portrait=new PictureBox {Left=18,Top=10,Size=new Size(64,64),SizeMode=PictureBoxSizeMode.Zoom,Image=Program.AppIcon.ToBitmap()};
-        portrait.Disposed+=delegate{portrait.Image.Dispose();};
-        header.Controls.Add(portrait);
-        header.Controls.Add(new Label {Text="ファム・スール ぴょんぴょん",Font=new Font(Font.FontFamily,15,FontStyle.Bold),
-            AutoSize=true,Left=92,Top=11,ForeColor=Color.White});
-        header.Controls.Add(new Label {Text="設定は「保存して反映」で次回の起動時にも引き継がれます",AutoSize=true,
-            Left=94,Top=49,ForeColor=Color.FromArgb(244,192,213),Font=new Font(Font.FontFamily,9)});
-        Page("基本");
-        Number("Minutes","増える間隔（分）",1,60); Number("Limit","最大数（ボスを含む）",1,32);
-        Number("Size","大きさ（px）",64,256); Number("Speed","速さ（%）",25,250);
-        Number("Alpha","不透明度（%）",20,100);
-        Toggle("AutoGif","行動に合わせてGIFを自動切替");
-        Page("操作・画面");
-        Toggle("Drag","つかんで投げる（クリック透過を解除）");
-        Toggle("Full","全画面アプリ使用中は隠して一時停止");
-        Toggle("Multi","複数モニターを移動");
-        Toggle("Windows","手前のウィンドウに乗って一緒に移動");
-        Toggle("Rest","タスクバー付近でひと休み");
-        Page("演出");
-        Toggle("Split","角で分裂（上限まで）"); Toggle("Rare","黄金のレア個体（1%）");
-        Toggle("Giant","ときどき巨大化"); Toggle("Drunk","時間とともに千鳥足");
-        Page("時間・終了");
-        Toggle("Collide","15分から仲間と衝突");
-        Toggle("Mouse","30分からマウスを追いかける・逃げる");
-        Toggle("Group","45分から行進・集合・四散");
-        Toggle("AutoBoss","60分でボス登場");
-        Toggle("AutoExit","65分で退場してアプリを自動終了");
-        var bar=new FlowLayoutPanel { Dock=DockStyle.Bottom,Height=62,Padding=new Padding(18,11,0,0) };
-        var reset=ButtonFor("初期値に戻す",125);
-        reset.Margin=new Padding(0,0,114,0);
-        reset.Click+=delegate {LoadValues(new Options());};
-        var cancel=ButtonFor("キャンセル",120);cancel.DialogResult=DialogResult.Cancel;
-        var save=ButtonFor("保存して反映",150);save.BackColor=Accent;save.ForeColor=Color.White;
-        save.Click+=delegate {
-            var n=new Options();
-            foreach(var field in typeof(Options).GetFields()) {
-                Control c=inputs[field.Name];
-                field.SetValue(n,c is CheckBox ? (object)((CheckBox)c).Checked : (object)(int)((NumericUpDown)c).Value);
-            }
-            try { n.Save(); Result=n; DialogResult=DialogResult.OK; }
-            catch(Exception e) { MessageBox.Show(e.Message,Text); }
-        };
-        bar.Controls.AddRange(new Control[]{reset,cancel,save}); Controls.Add(content); Controls.Add(nav); Controls.Add(header); Controls.Add(bar);
-        AcceptButton=save; CancelButton=cancel; LoadValues(o); ShowPage(0);
-        ResumeLayout(true);
-        Shown+=delegate {
-            var a=Screen.FromControl(this).WorkingArea;
-            if(Height>a.Height-12){Height=a.Height-12;Top=a.Top+6;}
-        };
-    }
-}
-
 static class Desktop {
     [StructLayout(LayoutKind.Sequential)] struct Box { public int L,T,R,B; }
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
@@ -316,12 +181,12 @@ class Pet : Form {
     public Pet() {
         FormBorderStyle=FormBorderStyle.None; StartPosition=FormStartPosition.Manual;
         ShowInTaskbar=false; TopMost=true; DoubleBuffered=true;
-        BackColor=TransparencyKey=Color.Lime;
+        
         AutoScaleMode=AutoScaleMode.None;
     }
     public void Configure(Options o) {
         if(drag!=o.Drag) {drag=o.Drag; Held=false; if(IsHandleCreated) RecreateHandle();}
-        Opacity=o.Alpha/100.0;
+        alpha=(byte)(o.Alpha*255/100);
     }
     protected override bool ShowWithoutActivation {get{return true;}}
     protected override CreateParams CreateParams {
@@ -343,19 +208,43 @@ class Pet : Form {
     }
     protected override void OnMouseUp(MouseEventArgs e){Held=false;Capture=false;}
     protected override void OnMouseCaptureChanged(EventArgs e){if(!Capture)Held=false;}
-    public void Draw(Bitmap b,int size) {
-        if(Width!=size || Height!=size) {Size=new Size(size,size); Invalidate();}
-        Location=new Point((int)X-Radius,(int)Y-Radius);
-        if(frame!=b){frame=b;Invalidate();}
-        if(!Visible)Show();
+    [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
+    [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc,IntPtr obj);
+    [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr obj);
+    [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
+    [DllImport("user32.dll",SetLastError=true)]
+    static extern bool UpdateLayeredWindow(IntPtr hwnd,IntPtr screen,ref Point pos,ref Size size,
+        IntPtr dc,ref Point origin,uint key,ref uint blend,uint flags);
+    IntPtr dc,original,surface;
+    int side;
+    byte alpha=255;
+    protected override void Dispose(bool disposing){
+        if(dc!=IntPtr.Zero){
+            SelectObject(dc,original);DeleteObject(surface);DeleteDC(dc);dc=IntPtr.Zero;
+        }
+        base.Dispose(disposing);
     }
-    protected override void OnPaint(PaintEventArgs e) {
-        if(frame==null)return;
-        double s=(double)Width/Math.Max(frame.Width,frame.Height);
-        int w=(int)(s*frame.Width),h=(int)(s*frame.Height);
-        e.Graphics.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
-        e.Graphics.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
-        e.Graphics.DrawImage(frame,new Rectangle((Width-w)/2,(Height-h)/2,w,h),0,0,frame.Width,frame.Height,GraphicsUnit.Pixel);
+    public void Draw(Bitmap b,int size) {
+        if(frame!=b || side!=size){
+            using var pixels=new Bitmap(size,size,PixelFormat.Format32bppPArgb);
+            using(var g=Graphics.FromImage(pixels)){
+                double scale=(double)size/Math.Max(b.Width,b.Height);
+                int w=(int)(scale*b.Width),h=(int)(scale*b.Height);
+                g.CompositingMode=System.Drawing.Drawing2D.CompositingMode.SourceCopy;
+                g.DrawImage(b,new Rectangle((size-w)/2,(size-h)/2,w,h),0,0,b.Width,b.Height,GraphicsUnit.Pixel);
+            }
+            if(dc==IntPtr.Zero)dc=CreateCompatibleDC(IntPtr.Zero);
+            var next=pixels.GetHbitmap(Color.FromArgb(0));
+            var old=SelectObject(dc,next);
+            if(surface==IntPtr.Zero)original=old;else DeleteObject(surface);
+            surface=next;frame=b;side=size;
+        }
+        var dest=new Point((int)X-size/2,(int)Y-size/2);
+        var origin=Point.Empty;var bounds=new Size(size,size);
+        uint blend=0x01000000u|((uint)alpha<<16);
+        if(!UpdateLayeredWindow(Handle,IntPtr.Zero,ref dest,ref bounds,dc,ref origin,0,ref blend,2))
+            throw new System.ComponentModel.Win32Exception();
+        if(!Visible)Show();
     }
 }
 
@@ -405,16 +294,35 @@ class Party : ApplicationContext {
     readonly Random rnd=new Random();
     readonly List<Pet> pets=new List<Pet>();
     readonly NotifyIcon tray=new NotifyIcon();
-    readonly ContextMenuStrip menu=new ContextMenuStrip();
+    bool dialog;
     readonly Timer timer=new Timer();
     readonly Stopwatch clock=Stopwatch.StartNew();
     Rectangle[] areas;
     double last,time,anim,nextPoll,nextSpawn,forcedUntil,exitTime,info;
     bool paused,hidden,preview,boss,ending,manualExit;
     Act forced,prior;
-    ToolStripMenuItem status,pause,fast;
-    ToolStripMenuItem Item(string text,Action a) {
-        var item=new ToolStripMenuItem(text);item.Click+=delegate{a();};menu.Items.Add(item);return item;
+    void Menu(){
+        if(dialog)return;
+        dialog=true;timer.Stop();
+        var menu=new Flyout($"{pets.Count}体　{(int)time/60:00}:{(int)time%60:00}　{(paused?"停止中":preview?"早送り":"再生中")}");
+        menu.Item("\uE713","設定",Edit);
+        menu.Item(paused?"\uE768":"\uE769",paused?"再開":"一時停止",()=>paused=!paused);
+        menu.Item(preview?"\uE73E":"\uEB9D","早送り（1秒で1分）",()=>preview=!preview);
+        menu.Line();
+        menu.Item("\uE710","1体追加",()=>Add(null),!ending && pets.Count<o.Limit);
+        menu.Item("\uE738","1体減らす",Remove,!ending && pets.Count>1);
+        menu.Item("\uE962","マウスを追う",()=>Force(Act.Chase),!ending);
+        menu.Item("\uE89B","マウスから逃げる",()=>Force(Act.Flee),!ending);
+        menu.Item("\uE8FD","整列して行進",()=>Force(Act.March),!ending);
+        menu.Item("\uE740","集合 → 四散",()=>Force(Act.Gather),!ending);
+        menu.Item("\uE735","ボス登場",Boss,!ending);
+        menu.Line();
+        menu.Item("\uE72C","最初から",Reset);
+        menu.Item("\uE751","整列して退場",()=>{paused=false;manualExit=ending=true;});
+        menu.Item("\uE7E8","今すぐ終了",ExitThread);
+        menu.ShowDialog();
+        dialog=false;last=clock.Elapsed.TotalSeconds;timer.Start();
+        menu.Selected?.Invoke();
     }
     void Areas() {
         var list=new List<Rectangle>(); list.Add(Screen.PrimaryScreen.WorkingArea);
@@ -423,32 +331,18 @@ class Party : ApplicationContext {
     }
     public Party(Wardrobe a) {
         art=a; Areas();
-        status=Item(Program.Title,delegate{});status.Enabled=false;
-        Item("設定…",Edit);
-        pause=Item("一時停止",delegate {paused=!paused;pause.Text=paused?"再開":"一時停止";});
-        fast=Item("早送り（1秒で1分）",delegate {preview=!preview;fast.Checked=preview;});
-        menu.Items.Add(new ToolStripSeparator());
-        Item("1体追加",delegate{if(!ending)Add(null);});
-        Item("1体減らす",delegate{if(pets.Count>1 && !ending)Remove();});
-        Item("マウスを追う",delegate{Force(Act.Chase);});
-        Item("マウスから逃げる",delegate{Force(Act.Flee);});
-        Item("整列して行進",delegate{Force(Act.March);});
-        Item("集合 → 四散",delegate{Force(Act.Gather);});
-        Item("ボス登場",Boss);
-        Item("最初から",Reset);
-        menu.Items.Add(new ToolStripSeparator());
-        Item("整列して退場",delegate{paused=false;pause.Text="一時停止";manualExit=ending=true;});
-        Item("今すぐ終了",ExitThread);
-        tray.Icon=Program.AppIcon;tray.Text=Program.Title;tray.ContextMenuStrip=menu;
-        tray.DoubleClick+=delegate{Edit();};tray.Visible=true;
+        tray.Icon=Program.AppIcon;tray.Text=Program.Title;
+        tray.MouseUp+=(_,e)=>{if(e.Button==MouseButtons.Right)Menu();};
+        tray.MouseDoubleClick+=(_,e)=>{if(e.Button==MouseButtons.Left)Edit();};tray.Visible=true;
         Reset();timer.Interval=16;timer.Tick+=Tick;timer.Start();
         tray.ShowBalloonTip(4500,Program.Title,"通知領域で右クリック → 設定・終了 ／ ダブルクリックで設定",ToolTipIcon.Info);
     }
     void Force(Act a){forced=a;forcedUntil=anim+7;}
     void Edit() {
+        if(dialog)return;dialog=true;
         timer.Stop();
         using(var f=new Settings(o)) {
-            if(f.ShowDialog()==DialogResult.OK) {
+            if(f.ShowDialog()==true) {
                 int old=o.Minutes;o=f.Result;Areas();
                 if(!o.AutoExit && !manualExit) {ending=false;exitTime=0;}
                 if(old!=o.Minutes)nextSpawn=time+o.Minutes*60;
@@ -456,12 +350,12 @@ class Party : ApplicationContext {
                 foreach(var p in pets) {p.Configure(o);p.RestUntil=0;p.Ride=IntPtr.Zero;if(!o.Giant)p.GiantUntil=0;}
             }
         }
-        last=clock.Elapsed.TotalSeconds;timer.Start();
+        dialog=false;last=clock.Elapsed.TotalSeconds;timer.Start();
     }
     void Reset() {
         while(pets.Count>0)Remove();
         time=anim=exitTime=forcedUntil=info=0;boss=manualExit=ending=paused=preview=false;
-        fast.Checked=false;pause.Text="一時停止";nextSpawn=o.Minutes*60;Add(null);
+        nextSpawn=o.Minutes*60;Add(null);
     }
     void Remove(){int i=pets.Count-1;pets[i].Dispose();pets.RemoveAt(i);}
     void Add(Pet parent) {
@@ -502,7 +396,6 @@ class Party : ApplicationContext {
         else if(anim<forcedUntil)mode=forced==Act.Gather && anim>forcedUntil-3?Act.Scatter:forced;
         if(anim>=info){
             info=anim+.4;
-            status.Text=string.Format("{0}体   {1:00}:{2:00}   {3}",pets.Count,(int)time/60,(int)time%60,preview?"早送り":"");
             tray.Text=Program.Title+"  "+pets.Count+"体 ｜ 右クリックで終了";
         }
         int n=pets.Count;
@@ -595,11 +488,11 @@ class Party : ApplicationContext {
                     p.X=Math.Max(a1.Left+r,Math.Min(a1.Right-r,p.X));
                     p.Y=Math.Max(a1.Top+r,Math.Min(a1.Bottom-r,p.Y));
                 }
-                if(!bx){p.X=Math.Max(a1.Left+r,Math.Min(a1.Right-r,p.X));p.VX=-p.VX;}
+                if(!bx){p.X=Math.Max(a1.Left+r,Math.Min(a1.Right-r,p.X));p.VX=Math.CopySign(Math.Max(150,Math.Abs(p.VX)),-p.VX);}
                 if(!by){
                     p.Y=Math.Max(a1.Top+r,Math.Min(a1.Bottom-r,p.Y));
                     if(p.VY>0 && o.Rest && mode==Act.Free && rnd.Next(6)==0)p.RestUntil=anim+rnd.Next(2,6);
-                    p.VY=-p.VY;
+                    p.VY=Math.CopySign(Math.Max(150,Math.Abs(p.VY)),-p.VY);
                 }
                 if(o.Split && (!bx || !by) && Math.Min(p.X-a1.Left,a1.Right-p.X)<r+35 &&
                    Math.Min(p.Y-a1.Top,a1.Bottom-p.Y)<r+35 && rnd.Next(8)==0)Add(p);
@@ -607,7 +500,7 @@ class Party : ApplicationContext {
         }
     }
     protected override void ExitThreadCore() {
-        timer.Stop();timer.Dispose();tray.Visible=false;tray.Dispose();menu.Dispose();
+        timer.Stop();timer.Dispose();tray.Visible=false;tray.Dispose();
         while(pets.Count>0)Remove();base.ExitThreadCore();
     }
 }
@@ -618,9 +511,10 @@ static class Program {
         using(var icon=new Icon(stream,64,64))return (Icon)icon.Clone();
     }
     public const string Title="ファム・スール ぴょんぴょん";
-    [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+
     [STAThread] static void Main(string[] args) {
 #if NET10_0_OR_GREATER
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         if(args.Length==2 && args[0]=="--self-test") {
             Environment.ExitCode=Checks.Run(args[1]);
             return;
@@ -629,7 +523,7 @@ static class Program {
         bool first;
         using(var mutex=new System.Threading.Mutex(true,"Local\\FemmeSoulePyonPyon",out first)) {
             if(!first){MessageBox.Show("起動中です。通知領域のアイコンを右クリックしてください。",Title);return;}
-            SetProcessDPIAware();Application.EnableVisualStyles();
+            Application.EnableVisualStyles();
             try {
                 using(var art=new Wardrobe())
                 using(var party=new Party(art))Application.Run(party);
