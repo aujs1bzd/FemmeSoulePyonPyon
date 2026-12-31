@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <a href="README.en.md"><strong>English guide</strong></a>　·　<a href="https://youtube.com/shorts/xB6dn0B5Sqs">▶ YouTube Shorts で見る / Watch</a>　·　<a href="https://github.com/aujs1bzd/FemmeSoulePyonPyon/releases/latest">最新版 / Latest release</a>
+  <a href="README.en.md"><strong>English guide</strong></a>　·　<a href="https://youtube.com/shorts/xB6dn0B5Sqs">▶ YouTube Shorts で見る / Watch</a>　·　<a href="RELEASES.md">公開履歴 / History</a>　·　<a href="https://github.com/aujs1bzd/FemmeSoulePyonPyon/releases/latest">最新版 / Latest release</a>
 </p>
 
 『[PUKEY GODDESS SHOT TRICK](https://store.steampowered.com/app/4150720/)』のファム・スールが Windows 11 のデスクトップを跳ね回る、非公式のファン作品です。  
@@ -118,7 +118,9 @@
 
 - Intel / AMD の Windows は win-x64、Snapdragon などの Windows on Arm は win-arm64 を選択します。
 - 各 Windows ランナーで .NET 10 の自己完結型 exe を生成し、実行中の CPU アーキテクチャ、5分ごとの増加、60分のボス・65分の退場、GIF、設定画面の生成を確認します。通常のアプリ起動に .NET の別途インストールは不要です。
-- Actions の Artifacts から各 ZIP と SHA-256 を14日間取得できます。main の最新 push は build-実行番号、v で始まるタグの push はそのタグ名で、両方のテストとハッシュ検証の成功後に [Releases](https://github.com/aujs1bzd/FemmeSoulePyonPyon/releases) に配布します。PR と手動実行はテストと Artifacts のみです。署名はありません。
+- Actions の Artifacts で ZIP と SHA-256 を14日間保管します。main の更新は両環境のテストとハッシュ検証後、v1.0.0 からパッチ番号を自動で上げて公開します。Markdown と docs/ だけの変更は配布しません。メジャー・マイナー更新には vX.Y.Z タグを使います。PR と手動実行はテストと Artifacts のみです。署名はありません。
+
+[公開日時順の履歴](RELEASES.md) では旧 build-3〜13 を公開順に v0.1.0〜10 と表示します。旧タグとダウンロード URL は変わりません。
 
 Windows と .NET 10 SDK での再現手順です。ARM64 では x64 を arm64 に置き換えてください。
 

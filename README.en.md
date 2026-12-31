@@ -1,6 +1,6 @@
 # Femme Soule Pyon Pyon
 
-[日本語](README.md) · [Watch the Short](https://youtube.com/shorts/xB6dn0B5Sqs) · [Latest release](https://github.com/aujs1bzd/FemmeSoulePyonPyon/releases/latest)
+[日本語](README.md) · [Release history](RELEASES.md) · [Watch the Short](https://youtube.com/shorts/xB6dn0B5Sqs) · [Latest release](https://github.com/aujs1bzd/FemmeSoulePyonPyon/releases/latest)
 
 **Getting any work done?** Femme Soule bounces around your Windows 11 desktop. Every five minutes another one joins her. This is an unofficial fan project inspired by [PUKEY GODDESS SHOT TRICK](https://store.steampowered.com/app/4150720/).
 
@@ -53,3 +53,5 @@ dotnet publish FemmeSoulePyonPyon.csproj -c Release -r win-x64 --self-contained 
 ```
 
 [Windows CI and release](https://github.com/aujs1bzd/FemmeSoulePyonPyon/actions/workflows/windows.yml) builds and tests both architectures. See [Releases](https://github.com/aujs1bzd/FemmeSoulePyonPyon/releases) for ZIP files and SHA-256 checksums.
+
+Main publishes the next patch after both architectures pass, starting at v1.0.0. Markdown and docs-only pushes skip publication. Push a vX.Y.Z tag for a minor or major release. Preview names v0.1.0 through v0.1.10 map to the original build-3 through build-13 tags in publication order.
