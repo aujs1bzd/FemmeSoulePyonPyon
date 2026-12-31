@@ -1,14 +1,57 @@
-# ファム・スール ぴょんぴょん / FemmeSoulePyonPyon
+<p align="center">
+  <a href="https://youtube.com/shorts/xB6dn0B5Sqs"><img src="docs/social.jpg" width="880" alt="Femme Soule Pyon Pyon for Windows 11 · Watch the YouTube Short"></a>
+</p>
 
-『PUKEY GODDESS SHOT TRICK』のファム・スールをイメージした Windows 11 最新版 向け非公式デスクトップマスコット。
+<h1 align="center">ファム・スール ぴょんぴょん</h1>
 
-## 最新版をダウンロード
+<p align="center">
+  <strong>「作業、進んでる？」　·　Getting any work done?</strong><br>
+  最初はひとり。5分ごとにもうひとり。気づけばタスクバーの上で大行進。<br>
+  One little desktop pet. One more every five minutes. Soon there’s a parade on your taskbar.
+</p>
 
-[Windows x64（Intel・AMD）](https://github.com/aujs1bzd/FemmeSoulePyonPyon/releases/latest/download/FemmeSoulePyonPyon-win-x64.zip) ｜ [Windows ARM64（Snapdragon など）](https://github.com/aujs1bzd/FemmeSoulePyonPyon/releases/latest/download/FemmeSoulePyonPyon-win-arm64.zip)
+<p align="center">
+  <a href="https://github.com/aujs1bzd/FemmeSoulePyonPyon/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/aujs1bzd/FemmeSoulePyonPyon?label=release&color=be517c"></a>
+  <a href="https://github.com/aujs1bzd/FemmeSoulePyonPyon/releases"><img alt="Release asset downloads" src="https://img.shields.io/github/downloads/aujs1bzd/FemmeSoulePyonPyon/total?label=asset%20downloads&color=873858"></a>
+  <a href="https://github.com/aujs1bzd/FemmeSoulePyonPyon/actions/workflows/windows.yml"><img alt="Windows CI" src="https://github.com/aujs1bzd/FemmeSoulePyonPyon/actions/workflows/windows.yml/badge.svg?branch=main"></a>
+</p>
 
-ZIP を展開して FemmeSoulePyonPyon.exe を起動してください。
+<p align="center">
+  <a href="https://github.com/aujs1bzd/FemmeSoulePyonPyon/releases/latest/download/FemmeSoulePyonPyon-win-x64.zip"><img alt="Download Windows x64 ZIP" src="https://img.shields.io/badge/Download-Windows_x64-bc426d?style=for-the-badge&labelColor=35182c"></a>
+  <a href="https://github.com/aujs1bzd/FemmeSoulePyonPyon/releases/latest/download/FemmeSoulePyonPyon-win-arm64.zip"><img alt="Download Windows ARM64 ZIP" src="https://img.shields.io/badge/Download-Windows_ARM64-894368?style=for-the-badge&labelColor=35182c"></a>
+</p>
 
-## スタンプ一覧
+<p align="center">
+  <a href="README.en.md"><strong>English guide</strong></a>　·　<a href="https://youtube.com/shorts/xB6dn0B5Sqs">▶ YouTube Shorts で見る / Watch</a>　·　<a href="https://github.com/aujs1bzd/FemmeSoulePyonPyon/releases/latest">最新版 / Latest release</a>
+</p>
+
+『[PUKEY GODDESS SHOT TRICK](https://store.steampowered.com/app/4150720/)』のファム・スールが Windows 11 のデスクトップを跳ね回る、非公式のファン作品です。  
+**Femme Soule Pyon Pyon** is an unofficial Windows 11 desktop mascot inspired by *PUKEY GODDESS SHOT TRICK*.
+
+## ダウンロードと起動
+
+| Windows 11 のパソコン | 最新版の ZIP |
+| --- | --- |
+| Intel・AMD | [Windows x64 をダウンロード](https://github.com/aujs1bzd/FemmeSoulePyonPyon/releases/latest/download/FemmeSoulePyonPyon-win-x64.zip) |
+| Snapdragon などの Windows on Arm | [Windows ARM64 をダウンロード](https://github.com/aujs1bzd/FemmeSoulePyonPyon/releases/latest/download/FemmeSoulePyonPyon-win-arm64.zip) |
+
+1. ZIP をすべて展開し、`FemmeSoulePyonPyon.exe` を起動します。インストール不要・署名なしです。
+2. タスクバーの通知領域（∧）でアイコンを右クリック。まずは「行進」を試してみてください。
+3. ダブルクリックで設定を開けます。終了するときは右クリック →「今すぐ終了」。
+
+**ずっと一緒にいたいときは**「時間・終了」で「65分で退場してアプリを自動終了」をオフにして「保存して反映」。初期設定では65分後に退場します。
+
+<p align="center">
+  <a href="https://youtube.com/shorts/xB6dn0B5Sqs"><img src="docs/parade.gif" width="480" alt="ファム・スールたちが行進して中央に集まる様子"></a><br>
+  <a href="https://youtube.com/shorts/xB6dn0B5Sqs">▶ 行進の続きを見る / Watch on YouTube Shorts</a>
+</p>
+
+## 11種類のアニメーション
+
+<img src="stickers/01.gif" width="68" alt="通常移動" title="通常移動"> <img src="stickers/02.gif" width="68" alt="休憩・着地" title="休憩・着地"> <img src="stickers/03.gif" width="68" alt="逃走" title="逃走"> <img src="stickers/04.gif" width="68" alt="追跡" title="追跡"> <img src="stickers/05.gif" width="68" alt="巨大化・四散" title="巨大化・四散"> <img src="stickers/06.gif" width="68" alt="集合" title="集合"> <img src="stickers/07.gif" width="68" alt="衝突・ドラッグ" title="衝突・ドラッグ"> <img src="stickers/08.gif" width="68" alt="行進" title="行進"> <img src="stickers/09.gif" width="68" alt="退場" title="退場"> <img src="stickers/10.gif" width="68" alt="千鳥足" title="千鳥足"> <img src="stickers/11.gif" width="68" alt="ボス" title="ボス">
+
+<details>
+<summary>どんなときに切り替わる？</summary>
 
 既定で行動ごとにGIFが切り替わります。通知領域のアイコンをダブルクリックし、「行動に合わせてGIFを自動切替」をオフにすると01番に固定できます。
 
@@ -30,7 +73,7 @@ ZIP を展開して FemmeSoulePyonPyon.exe を起動してください。
 
 ソースコードの stickers/index.html で全11枚を確認できます。配布版は全11枚を exe に内蔵しています。
 
-![01](stickers/01.gif) ![02](stickers/02.gif) ![03](stickers/03.gif) ![04](stickers/04.gif) ![05](stickers/05.gif) ![06](stickers/06.gif) ![07](stickers/07.gif) ![08](stickers/08.gif) ![09](stickers/09.gif) ![10](stickers/10.gif) ![11](stickers/11.gif)
+</details>
 
 ## 起動と終了
 
