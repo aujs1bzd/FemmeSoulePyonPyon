@@ -50,6 +50,21 @@ static class Checks {
                 if(Rules.Pose(Act.March,pet,6,0,o)!=11 || Rules.Pose(Act.March,pet,10,0,o)!=8)return 28;
                 o.AutoGif=false;
                 if(Rules.Pose(Act.Exit,pet,10,0,o)!=1)return 29;
+                var screens=new[]{new Rectangle(0,0,1280,720)};
+                using(var other=new Pet()) {
+                    pet.DisplaySize=other.DisplaySize=160;
+                    pet.X=other.X=80;pet.Y=other.Y=80;
+                    for(int pass=0;pass<12;pass++)Spacing.Separate(pet,other,screens,37);
+                    double dx=pet.X-other.X,dy=pet.Y-other.Y;
+                    if(dx*dx+dy*dy<150*150)return 30;
+                    pet.X=other.X=500;pet.Y=other.Y=400;pet.Held=true;
+                    Spacing.Separate(pet,other,screens,37);
+                    if(pet.X!=500 || pet.Y!=400 || (other.X==500 && other.Y==400))return 31;
+                    pet.Held=false;
+                }
+                var slots=new System.Collections.Generic.HashSet<PointF>();
+                for(int i=0;i<12;i++)
+                    if(!slots.Add(Spacing.Slot(screens[0],i,12,160,false,0,0)))return 32;
                 pet.Configure(o);
                 if(f.Handle==IntPtr.Zero || pet.Handle==IntPtr.Zero)return 16;
             }

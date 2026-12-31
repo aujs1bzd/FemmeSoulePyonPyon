@@ -234,7 +234,7 @@ class Pet : Form {
     public double X,Y,VX,VY,RestUntil,GiantUntil,Offset,Seed;
     public bool Gold,Boss,Held;
     public double IntroUntil,HitUntil,ClipStart;
-    public int Clip;
+    public int Clip,DisplaySize;
     public Bitmap Picture(Wardrobe art,int id,double now) {
         if(Clip!=id) {Clip=id;ClipStart=now;}
         return art[id].At(now-ClipStart+(id==1?Seed:0),Gold);
@@ -286,6 +286,46 @@ class Pet : Form {
         e.Graphics.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
         e.Graphics.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
         e.Graphics.DrawImage(frame,new Rectangle((Width-w)/2,(Height-h)/2,w,h),0,0,frame.Width,frame.Height,GraphicsUnit.Pixel);
+    }
+}
+
+static class Spacing {
+    // Spread a group across rows, keeping incomplete rows centered.
+    public static PointF Slot(Rectangle area,int index,int count,int size,bool march,double cx,double cy) {
+        int cols=Math.Max(1,Math.Min(area.Width/(size+4),march?count:(int)Math.Ceiling(Math.Sqrt(count))));
+        int rows=(count+cols-1)/cols,row=index/cols;
+        int inRow=Math.Min(cols,count-row*cols);
+        double gap=Math.Min(size+4,Math.Min((double)area.Width/cols,(double)area.Height/rows));
+        double halfW=cols*gap/2,halfH=rows*gap/2;
+        cx=Math.Max(area.Left+halfW,Math.Min(area.Right-halfW,cx));
+        cy=Math.Max(area.Top+halfH,Math.Min(area.Bottom-halfH,cy));
+        return new PointF((float)(cx+(index%cols-(inRow-1)*.5)*gap),
+                          (float)(cy+(row-(rows-1)*.5)*gap));
+    }
+    static void Shift(Pet p,double dx,double dy,Rectangle[] areas) {
+        if(p.Held)return;
+        Rectangle a=Rules.Nearest(areas,p.X,p.Y);
+        double r=Math.Min(p.DisplaySize,Math.Min(a.Width,a.Height))*.5;
+        double x=p.X+dx,y=p.Y+dy;
+        // Allow movement through a shared monitor edge.
+        if(!Rules.Nearest(areas,x+Math.Sign(dx)*r,y).Contains((int)Math.Floor(x+Math.Sign(dx)*r),(int)y))
+            x=Math.Max(a.Left+r,Math.Min(a.Right-r,x));
+        if(!Rules.Nearest(areas,x,y+Math.Sign(dy)*r).Contains((int)x,(int)Math.Floor(y+Math.Sign(dy)*r)))
+            y=Math.Max(a.Top+r,Math.Min(a.Bottom-r,y));
+        p.X=x;p.Y=y;
+    }
+    public static bool Separate(Pet a,Pet b,Rectangle[] areas,int pair) {
+        double dx=b.X-a.X,dy=b.Y-a.Y;
+        double min=(a.DisplaySize+b.DisplaySize)*.48;
+        double d2=dx*dx+dy*dy;
+        if(d2>=min*min || (a.Held && b.Held))return false;
+        double d=Math.Sqrt(d2);
+        if(d<.001) {dx=Math.Cos(pair*2.4);dy=Math.Sin(pair*2.4);}
+        else {dx/=d;dy/=d;}
+        double amount=(min-d+.1)/(a.Held||b.Held?1:2);
+        Shift(a,-amount*dx,-amount*dy,areas);
+        Shift(b,amount*dx,amount*dy,areas);
+        return true;
     }
 }
 
@@ -399,11 +439,24 @@ class Party : ApplicationContext {
         for(int i=0;i<n;i++)MovePet(i,n,dt,mode);
         if(o.Collide && time>=900 && mode==Act.Free)
             for(int i=0;i<n;i++)for(int j=0;j<i;j++)Bounce(pets[i],pets[j]);
+        // Resolve overlaps before painting, even before timed collisions start.
+        if(mode!=Act.Exit)for(int pass=0;pass<6;pass++) {
+            bool changed=false;
+            for(int i=1;i<n;i++)for(int j=0;j<i;j++)
+                changed|=Spacing.Separate(pets[i],pets[j],areas,i*37+j);
+            if(!changed)break;
+        }
+        for(int i=0;i<n;i++) {
+            Pet p=pets[i];
+            int id=Rules.Pose(mode,p,anim,time,o);
+            if(art[id]==art[1])id=1;
+            p.Draw(p.Picture(art,id,anim),p.DisplaySize);
+        }
         prior=mode;
     }
     void Bounce(Pet a,Pet b) {
         if(a.Held || b.Held || a.RestUntil>anim || b.RestUntil>anim)return;
-        double x=b.X-a.X,y=b.Y-a.Y,d=x*x+y*y,r=.65*(a.Radius+b.Radius);
+        double x=b.X-a.X,y=b.Y-a.Y,d=x*x+y*y,r=.48*(a.DisplaySize+b.DisplaySize);
         double dot=(a.VX-b.VX)*x+(a.VY-b.VY)*y;
         if(d<1 || d>r*r || dot<=0)return;
         a.HitUntil=b.HitUntil=anim+art[7].Seconds;
@@ -414,18 +467,21 @@ class Party : ApplicationContext {
         Pet p=pets[i];Rectangle home=areas[0];
         if(o.Giant && !p.Boss && anim>p.GiantUntil && rnd.NextDouble()<dt/150)p.GiantUntil=anim+6;
         int size=Math.Min(o.Size*(p.Boss?3:anim<p.GiantUntil?2:1),Math.Min(home.Width,home.Height)/2);
+        p.DisplaySize=size;
         int r=size/2;
         if(!p.Held || ending) {
             if(mode!=Act.Free){p.RestUntil=0;p.Ride=IntPtr.Zero;}
             if(mode==Act.March || mode==Act.Gather || mode==Act.Exit) {
-                double gap=Math.Min(o.Size*.83,(double)(home.Width-size)/Math.Max(1,n-1));
-                double x=home.Left+home.Width*.5,y=home.Top+home.Height*.5;
-                if(mode!=Act.Gather) {
-                    x+=(i-(n-1)*.5)*gap;
-                    y=home.Bottom-size/2-30-Math.Abs(Math.Sin(anim*7-i*.55))*20;
-                    if(mode==Act.March)x+=Math.Sin(anim*1.6)*Math.Max(0,(home.Width-size-gap*(n-1))*.42);
-                    if(mode==Act.Exit)x+=Math.Max(0,exitTime-2)*(home.Width+size)*.22;
+                bool march=mode!=Act.Gather;
+                double cx=home.Left+home.Width*.5,cy=home.Top+home.Height*.5;
+                if(march) {
+                    cy=home.Bottom;
+                    if(mode==Act.March)cx+=Math.Sin(anim*1.6)*home.Width*.18;
                 }
+                PointF target=Spacing.Slot(home,i,n,o.Size,march,cx,cy);
+                double x=target.X,y=target.Y;
+                if(march)y-=Math.Abs(Math.Sin(anim*7-i*.55))*20;
+                if(mode==Act.Exit)x+=Math.Max(0,exitTime-2)*(home.Width+size)*.22;
                 p.X+=(x-p.X)*Math.Min(1,dt*6);p.Y+=(y-p.Y)*Math.Min(1,dt*6);
             } else if(p.RestUntil>anim) {
                 if(p.Ride!=IntPtr.Zero) {
@@ -436,7 +492,11 @@ class Party : ApplicationContext {
                 p.Ride=IntPtr.Zero;
                 if(mode==Act.Scatter && prior!=mode){double angle=2*Math.PI*i/n+.3;p.VX=830*Math.Cos(angle);p.VY=830*Math.Sin(angle);}
                 if(mode==Act.Chase || mode==Act.Flee) {
-                    Point m=Cursor.Position;double dx=m.X-p.X,dy=m.Y-p.Y;
+                    Point m=Cursor.Position;
+                    PointF target=mode==Act.Chase
+                        ? Spacing.Slot(Rules.Nearest(areas,m.X,m.Y),i,n,o.Size,false,m.X,m.Y)
+                        : new PointF(m.X,m.Y);
+                    double dx=target.X-p.X,dy=target.Y-p.Y;
                     double k=(mode==Act.Flee?-650:590)/Math.Max(40,Math.Sqrt(dx*dx+dy*dy));
                     p.VX+=(dx*k-p.VX)*dt*6;p.VY+=(dy*k-p.VY)*dt*6;
                 } else {
@@ -475,9 +535,6 @@ class Party : ApplicationContext {
                    Math.Min(p.Y-a1.Top,a1.Bottom-p.Y)<r+35 && rnd.Next(8)==0)Add(p);
             }
         }
-        int id=Rules.Pose(mode,p,anim,time,o);
-        if(art[id]==art[1])id=1;
-        p.Draw(p.Picture(art,id,anim),size);
     }
     protected override void ExitThreadCore() {
         timer.Stop();timer.Dispose();tray.Visible=false;tray.Dispose();menu.Dispose();
