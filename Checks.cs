@@ -10,7 +10,16 @@ static class Checks {
             if(Rules.Count(299.99,o)!=1 || Rules.Count(300,o)!=2 || Rules.Count(3600,o)!=12) return 11;
             if(Rules.BossDue(3599.99,o) || !Rules.BossDue(3600,o)) return 12;
             if(Rules.Phase(3899.99,o)==Act.Exit || Rules.Phase(3900,o)!=Act.Exit) return 13;
+            if(Rules.Phase(3900,o,true)!=Act.Exit)return 38;
             o.AutoExit=false;
+            if(Rules.Phase(3899.99,o,true)!=Act.March || Rules.Phase(3900,o,true)!=Act.March ||
+               Rules.Phase(3900,o)!=Act.Chase)return 39;
+            // Sample every simulated second through 24 hours, including the 65-minute boundary.
+            Act[] cycle={Act.Chase,Act.Flee,Act.March,Act.March,Act.Gather,Act.Scatter,Act.Free};
+            for(int t=3600;t<=86400;t++){
+                int slot=Math.Min(6,(t%900)/120);
+                if(Rules.Phase(t,o,true)!=cycle[slot])return 40;
+            }
             if(!Rules.BossDue(3600,o) || Rules.Phase(3900,o)==Act.Exit || Rules.Phase(7200,o)==Act.Exit) return 17;
             if(!o.StartupNotification)return 35;
             o.StartupNotification=false;

@@ -140,8 +140,17 @@ static class Rules {
         return 1;
     }
     public static bool BossDue(double t,Options o) { return o.AutoBoss && t>=3600; }
-    public static Act Phase(double t,Options o) {
+    public static Act Phase(double t,Options o,bool preview=false) {
         if(o.AutoExit && t>=3900)return Act.Exit;
+        // Keep the 15-second preview cycle for as long as preview is enabled.
+        // At 60x the normal 90-second march cycle would repeat every 1.5 seconds.
+        if(preview && t>=1800) {
+            double phase=(t-1800)%900;
+            if(o.Mouse && phase<240)return phase<120?Act.Chase:Act.Flee;
+            if(o.Group && t>=2700 && phase>=240 && phase<720)
+                return phase<480?Act.March:phase<600?Act.Gather:Act.Scatter;
+            return Act.Free;
+        }
         if(o.Group && t>=2700) {
             double p=(t-2700)%90;
             if(p<10)return Act.March;
@@ -394,15 +403,7 @@ class Party : ApplicationContext {
         if(!ending)time+=Math.Min(elapsed,1)*(preview?60:1);
         if(!ending && time>=nextSpawn){Add(null);nextSpawn+=o.Minutes*60;}
         if(Rules.BossDue(time,o) && !boss)Boss();
-        Act mode=Rules.Phase(time,o);
-        // Keep short scenes visible during accelerated previews.
-        if(preview && time>=1800 && time<3900) {
-            double phase=(time-1800)%900;
-            mode=Act.Free;
-            if(o.Mouse && phase<240)mode=phase<120?Act.Chase:Act.Flee;
-            if(o.Group && time>=2700 && phase>=240 && phase<720)
-                mode=phase<480?Act.March:phase<600?Act.Gather:Act.Scatter;
-        }
+        Act mode=Rules.Phase(time,o,preview);
         if(mode==Act.Exit)ending=true;
         if(ending){exitTime+=dt;mode=Act.Exit;if(exitTime>=8){ExitThread();return;}}
         else if(anim<forcedUntil)mode=forced==Act.Gather && anim>forcedUntil-3?Act.Scatter:forced;
