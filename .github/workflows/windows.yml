@@ -1,0 +1,75 @@
+name: Windows CI and release
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Windows ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            os: windows-2025
+          - arch: arm64
+            os: windows-11-arm
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish self-contained Windows executable
+        run: dotnet publish FemmeSoulePyonPyon.csproj -c Release -r win-${{ matrix.arch }} --self-contained true -o publish
+      - name: Run packaged app tests and create ZIP
+        shell: pwsh
+        run: |
+          $exe = 'publish/FemmeSoulePyonPyon.exe'
+          $p = Start-Process $exe -ArgumentList '--self-test','${{ matrix.arch }}' -PassThru
+          if (!$p.WaitForExit(60000)) { $p.Kill(); throw 'Test timed out' }
+          if ($p.ExitCode -ne 0) {
+            if (Test-Path self-test-error.txt) { Get-Content self-test-error.txt }
+            throw "Self-test failed: $($p.ExitCode)"
+          }
+          $zip = 'FemmeSoulePyonPyon-win-${{ matrix.arch }}.zip'
+          Compress-Archive -Path $exe,README.md,Start.cmd,PyonPyon.cs,stickers -DestinationPath $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $zip" | Set-Content "$zip.sha256" -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: win-${{ matrix.arch }}
+          path: FemmeSoulePyonPyon-win-*.zip*
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+  release:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: win-*
+          merge-multiple: true
+          path: dist
+      - name: Verify and release both architectures
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for arch in x64 arm64; do
+            sha256sum -c "FemmeSoulePyonPyon-win-$arch.zip.sha256"
+          done
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes ./*.zip ./*.sha256

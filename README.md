@@ -39,3 +39,21 @@ ZIPを展開し、stickers/index.html をブラウザで開くと全11枚を確�
 - 通常は連続したモニター間を移動。集団行動はメイン画面に集合。作業領域の下端でときどき休みます。手前のウィンドウ上辺を下向きに通過したときは1/3で5秒ほど乗り、同じウィンドウの移動に追従します。デスクトップアイコンとは衝突しません。
 - 前面ウィンドウがモニター全体を覆うと自動的に隠れて時計も停止。タスクバー自動非表示などで最大化画面も対象になる場合があります。
 - 透過色は #00FF00。GIF は300コマ以内、幅×高さ×コマ数は1億以下。実行には Windows の .NET Framework 4.x が必要です。
+
+## Windows ビルドとリリース
+
+[Windows CI and release](https://github.com/aujs1bzd/FemmeSoulePyonPyon/actions/workflows/windows.yml) は main への push、プルリクエスト、手動実行、v で始まるタグの push で動作します。
+
+- Intel / AMD の Windows は win-x64、Snapdragon などの Windows on Arm は win-arm64 を選択します。
+- 各 Windows ランナーで .NET 10 の自己完結型 exe を生成し、実行中の CPU アーキテクチャ、5分ごとの増加、60分のボス・65分の退場、GIF、設定画面の生成を確認します。通常のアプリ起動に .NET の別途インストールは不要です。
+- Actions の Artifacts から各 ZIP と SHA-256 を14日間取得できます。v で始まるバージョンタグを push した場合のみ、両方のテストとハッシュ検証の成功後に [Releases](https://github.com/aujs1bzd/FemmeSoulePyonPyon/releases) に配布します。署名はありません。
+- Start.cmd は既存の .NET Framework 版を再生成し、同名 exe を上書きします。CPU 別のビルドを維持する場合は、別フォルダーで実行してください。
+
+Windows と .NET 10 SDK での再現手順です。ARM64 では x64 を arm64 に置き換えてください。
+
+```powershell
+dotnet publish FemmeSoulePyonPyon.csproj -c Release -r win-x64 --self-contained true -o publish
+(Start-Process .\publish\FemmeSoulePyonPyon.exe -ArgumentList '--self-test','x64' -Wait -PassThru).ExitCode
+```
+
+終了コード 0 が成功です。テストは画面にマスコットを表示せずに終了します。

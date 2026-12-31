@@ -154,6 +154,7 @@ class Art : IDisposable {
 
 enum Act { Free, Chase, Flee, March, Gather, Scatter, Exit }
 static class Rules {
+    public static bool BossDue(double t,Options o) { return o.Finale && t>=3600; }
     public static Act Phase(double t,Options o) {
         if(o.Finale && t>=3900)return Act.Exit;
         if(o.Group && t>=2700) {
@@ -320,7 +321,7 @@ class Party : ApplicationContext {
         double dt=Math.Min(.05,elapsed);anim+=dt;
         if(!ending)time+=Math.Min(elapsed,1)*(preview?60:1);
         if(!ending && time>=nextSpawn){Add(null);nextSpawn+=o.Minutes*60;}
-        if(o.Finale && time>=3600 && !boss)Boss();
+        if(Rules.BossDue(time,o) && !boss)Boss();
         Act mode=Rules.Phase(time,o);
         // Keep short scenes visible during accelerated previews.
         if(preview && time>=1800 && time<3900) {
@@ -427,7 +428,13 @@ class Party : ApplicationContext {
 static class Program {
     public const string Title="ファム・スール ぴょんぴょん";
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
-    [STAThread] static void Main() {
+    [STAThread] static void Main(string[] args) {
+#if NET10_0_OR_GREATER
+        if(args.Length==2 && args[0]=="--self-test") {
+            Environment.ExitCode=Checks.Run(args[1]);
+            return;
+        }
+#endif
         bool first;
         using(var mutex=new System.Threading.Mutex(true,"Local\\FemmeSoulePyonPyon",out first)) {
             if(!first){MessageBox.Show("起動中です。通知領域のアイコンを右クリックしてください。",Title);return;}
