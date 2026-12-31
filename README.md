@@ -2,6 +2,12 @@
 
 『PUKEY GODDESS SHOT TRICK』のファム・スールをイメージした Windows 10 / 11 向け非公式デスクトップマスコット。
 
+## 最新版をダウンロード
+
+[Windows x64（Intel・AMD）](https://github.com/aujs1bzd/FemmeSoulePyonPyon/releases/latest/download/FemmeSoulePyonPyon-win-x64.zip) ｜ [Windows ARM64（Snapdragon など）](https://github.com/aujs1bzd/FemmeSoulePyonPyon/releases/latest/download/FemmeSoulePyonPyon-win-arm64.zip)
+
+ZIP を展開して FemmeSoulePyonPyon.exe を起動してください。
+
 ## スタンプ一覧
 
 [SigStick「Femme Soule」](https://www.sigstick.com/pack/L8bWkXq07kONrnt5WUyA-femme-soule)（投稿者 chudiazai）の掲載順で11枚を収録。画像の権利は各権利者に帰属します。画像の二次利用許諾は確認していません。
@@ -46,7 +52,7 @@ ZIPを展開し、stickers/index.html をブラウザで開くと全11枚を確�
 
 - Intel / AMD の Windows は win-x64、Snapdragon などの Windows on Arm は win-arm64 を選択します。
 - 各 Windows ランナーで .NET 10 の自己完結型 exe を生成し、実行中の CPU アーキテクチャ、5分ごとの増加、60分のボス・65分の退場、GIF、設定画面の生成を確認します。通常のアプリ起動に .NET の別途インストールは不要です。
-- Actions の Artifacts から各 ZIP と SHA-256 を14日間取得できます。v で始まるバージョンタグを push した場合のみ、両方のテストとハッシュ検証の成功後に [Releases](https://github.com/aujs1bzd/FemmeSoulePyonPyon/releases) に配布します。署名はありません。
+- Actions の Artifacts から各 ZIP と SHA-256 を14日間取得できます。main の最新 push は build-実行番号、v で始まるタグの push はそのタグ名で、両方のテストとハッシュ検証の成功後に [Releases](https://github.com/aujs1bzd/FemmeSoulePyonPyon/releases) に配布します。PR と手動実行はテストと Artifacts のみです。署名はありません。
 - Start.cmd は既存の .NET Framework 版を再生成し、同名 exe を上書きします。CPU 別のビルドを維持する場合は、別フォルダーで実行してください。
 
 Windows と .NET 10 SDK での再現手順です。ARM64 では x64 を arm64 に置き換えてください。
