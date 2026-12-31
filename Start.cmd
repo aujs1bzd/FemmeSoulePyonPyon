@@ -6,7 +6,7 @@ if not exist mascot.gif (
   pause
   exit /b 1
 )
-"%SystemRoot%\Microsoft.NET\Framework\v4.0.30319\csc.exe" /nologo /target:winexe /out:PyonPyon.exe /resource:mascot.gif,mascot.gif /r:System.Drawing.dll /r:System.Windows.Forms.dll PyonPyon.cs
+"%SystemRoot%\Microsoft.NET\Framework\v4.0.30319\csc.exe" /codepage:65001 /nologo /target:winexe /out:PyonPyon.exe /resource:mascot.gif,mascot.gif /r:System.Drawing.dll /r:System.Windows.Forms.dll PyonPyon.cs
 if errorlevel 1 (
   pause
   exit /b 1
